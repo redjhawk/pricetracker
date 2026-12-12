@@ -1,0 +1,1 @@
+- Levels in this project: `unit` is a Go test next to the code; `integration` is a Go test with a real SQLite database in a temporary directory and the real HTTP handlers through `httptest`; `e2e` is a Playwright test in `tests/` that mocks the API the way the existing specs do.
