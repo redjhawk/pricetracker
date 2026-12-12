@@ -13,3 +13,9 @@ test-results/
 # Core dumps (a crashed Chromium in a test once left a 700 MB core.<pid> that the factory committed)
 core
 core.[0-9]*
+
+# factory:begin (managed by the agent factory installer; edit outside this block)
+.factory-repair/
+.factory-probe
+.factory-tickets/
+# factory:end
