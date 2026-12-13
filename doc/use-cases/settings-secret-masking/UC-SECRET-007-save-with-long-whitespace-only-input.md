@@ -27,7 +27,7 @@
 - **Whitespace-only LeBoncoin input with a new Claude token:** the token is verified and replaces T as in UC-SECRET-003; S is untouched (FR-SECRET-004, FR-SECRET-005).
 - **Session changed since the modal loaded:** S was renewed to Y after the modal opened; the save with the whitespace-only LeBoncoin input still succeeds without the "session changed" warning and the session stays Y (FR-SECRET-008).
 - **Another modal opened before this save:** it can still replace S afterwards without the "session changed" warning, since S did not change (FR-SECRET-014).
-- **Too long and not whitespace only:** an input longer than the maximum that contains any other character is still refused as before, with a message on the entry; nothing is saved and the input is kept (FR-LBC-SET-006, FR-CLT-SET-004).
+- **Too long and not whitespace only:** a LeBoncoin input longer than 8192 characters as pasted, or a Claude token longer than 1024 characters once surrounding whitespace is trimmed, is still refused as before, with a message on the entry; nothing is saved and the input is kept (FR-LBC-SET-006, FR-CLT-SET-004).
 - **Save request too large to be accepted at all:** the save is refused and nothing is saved, as for any other input (FR-SECRET-014).
 - **Cancel:** the typed input is discarded; S and T stay saved.
 
