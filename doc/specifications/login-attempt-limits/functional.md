@@ -1,6 +1,6 @@
 # Functional specification: login attempt limits by client address
 
-Status: ready (issue #266)
+Status: implemented (issue #266)
 Owner: functional specification agent
 User decision/reference: GitHub issue #266 ("Login: limit failed attempts by client address instead of locking the username").
 

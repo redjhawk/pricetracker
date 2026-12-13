@@ -253,7 +253,7 @@ if strings.TrimSpace(input.Value) == "" {
 
 ### API
 
-Compatible behaviour change: a whitespace-only session `value` longer than 8192 characters, formerly `400 INVALID_SESSION` "too long", is now `200` and untouched. `API_SPECIFICATION.md` ("LeBoncoin session input", "Save settings") says that a whitespace-only value is untouched whatever its length and that the 8192 / 1024-character limits apply only to input that is not whitespace only. No field, status code or message changes.
+Compatible behaviour change: a whitespace-only session `value` longer than 8192 characters, formerly `400 INVALID_SESSION` "too long", is now `200` and untouched. `API_SPECIFICATION.md` ("LeBoncoin session input", "Save settings") says that a whitespace-only value is untouched whatever its length that the 8192-character limit applies only to a LeBoncoin input that is not whitespace only, and that the 1024-character limit applies to the Claude token after surrounding whitespace is trimmed. No field, status code or message changes.
 
 ### Frontend (TS-SECRET-019)
 
