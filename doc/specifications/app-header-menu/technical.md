@@ -1,7 +1,7 @@
 # Technical specification: application header menu
 
 Status: ready (frontend-only subject; implemented together with the settings subject; API approved by the user 2026-10-03 (proposal revision 1 unchanged; see the change index and api-step.md); implementation authorized)\
-Functional specification: [functional.md](functional.md), FR-APP-MENU-001 – 009 (FR-APP-MENU-007 added by issue #215; see [Issue #215](#issue-215-escape-right-after-opening-fr-app-menu-007); FR-APP-MENU-008 added by issue #223; see [Issue #223](#issue-223-subject-index-status-fr-app-menu-008); FR-APP-MENU-009 added by issue #225; see [Issue #225](#issue-225-arrow-keys-right-after-opening-fr-app-menu-009))\
+Functional specification: [functional.md](functional.md), FR-APP-MENU-001 – 011 (FR-APP-MENU-010 and -011 added by issue #414; see [Issue #414](#issue-414-focus-returns-to-the-menu-control-after-one-escape-fr-app-menu-010-fr-app-menu-011); FR-APP-MENU-007 added by issue #215; see [Issue #215](#issue-215-escape-right-after-opening-fr-app-menu-007); FR-APP-MENU-008 added by issue #223; see [Issue #223](#issue-223-subject-index-status-fr-app-menu-008); FR-APP-MENU-009 added by issue #225; see [Issue #225](#issue-225-arrow-keys-right-after-opening-fr-app-menu-009))\
 Companion: [LeBoncoin session settings](../leboncoin-session-settings/technical.md) (the modal this menu opens)
 
 ## Requirement mapping
@@ -168,6 +168,75 @@ The behaviour shipped with issue #215, so the new tests pass on the base branch 
 
 Implemented: TS-APP-MENU-007. With `handleTriggerKeyDown` reduced to its Escape line (not committed, `git diff master -- src` empty afterwards), `npx playwright test -g "\(#225\)"` gives 4 failed, 1 passed: TC-001 and TC-002 fail on "Settings opened in round 1", TC-003 on "Settings focused in round 1", TC-004 on "Log out focused in round 1"; TC-005 passes, as expected. With the real handler all five pass and the gates pass.
 
+## Issue #414: focus returns to the menu control after one Escape (FR-APP-MENU-010, FR-APP-MENU-011)
+
+The e2e test QA-SET-F01 failed on `master` (af9f8e0): after one Escape closed the loaded Settings modal, **Application menu** was not focused for the whole 5 s wait, in 2 of 3 runs of the spec file. The required behaviour already exists (FR-APP-MENU-004, FR-LBC-SET-019); it does not hold every time. The cause is not yet proven (see Diagnosis), so the change is a diagnosis step followed by a deterministic fix in the application, not a longer wait in the test (FR-APP-MENU-011).
+
+| Technical ID | Functional IDs | Technical solution | Files | Verification |
+| --- | --- | --- | --- | --- |
+| TS-APP-MENU-008 | FR-APP-MENU-010, FR-APP-MENU-004 | The application, not only Carbon's timer, puts focus on the menu control once the Settings modal has closed (see Frontend). Behaviour unchanged when the keys are slow. | `src/components/SettingsModal.tsx` (and `src/App.tsx` only if the diagnosis points there) | TC-001 – TC-009 (issue #414) |
+| TS-APP-MENU-009 | FR-APP-MENU-011 | QA-SET-F01 keeps its focus check with the default expect timeout; new tests cover the repeated, throttled and error cases; all gates pass. | `tests/leboncoin-session-settings.spec.ts` | TC-010 – TC-012 (issue #414) |
+
+### Diagnosis (developer, first step, not committed)
+
+`playwright.config.ts` serves `src/` through the Vite dev server, so the code under test is the code on `master`. The suite fails only under the full run (`workers: 1`, a long run), which points to a timing race, not to a missing handler.
+
+Current mechanism: `SettingsModal` passes `launcherButtonRef` to Carbon's `Modal`. With neither `enableDialogElement` nor `enablePresence`, Carbon's `Modal` calls `setTimeout(focusLauncherButton)` in an effect when `open` goes from true to false. Nothing checks afterwards that focus stayed there. Candidate causes to check, in order, with `npx playwright test tests/leboncoin-session-settings.spec.ts -g "QA-SET-F01" --repeat-each=10` and the failure trace:
+
+1. A later focus change after Carbon's timer ran: Carbon `Modal.handleBlur`'s deferred `wrapFocus` (`setTimeout`, armed by the blur of the focused modal control when focus moves to the trigger), or `OverflowMenu`'s `focusin` listener (`closeMenuAndFocus`).
+2. Carbon's timer running while the trigger cannot take focus (the modal still covers it, or `launcherButtonRef.current` is not the focusable trigger).
+3. A state change in `AppMenu` (`open` prop and Carbon's internal state out of step after the item click) re-focusing or blurring the trigger.
+
+Record the proven cause in this section when the fix is done. If none of the three is proven, apply the fix below anyway: it removes the dependency on the order of timers.
+
+### Frontend (TS-APP-MENU-008)
+
+Design, chosen without asking the owner: the component that owns the launcher also owns the focus return, and it re-asserts it.
+
+- `SettingsModal.tsx`: add an effect keyed on `open`, using a ref holding the previous value. When `open` goes from true to false, it focuses the trigger (`launcherButtonRef.current`) at once, then once more from a `setTimeout(…, 0)` and a `requestAnimationFrame`, each time only when `document.activeElement` is not already the trigger. It clears the timers in its cleanup and does nothing when `launcherButtonRef.current` is null. Carbon's own `setTimeout(focusLauncherButton)` stays; the calls are idempotent.
+- The same effect must not fire on first mount (`open` false from the start) and must not steal focus when the modal closes because the user clicked elsewhere with the pointer: it focuses only while `document.activeElement` is `body` or inside the closed modal (`.cds--modal`), never an unrelated element the user focused.
+- If the diagnosis proves cause 1 or 3 and a smaller, targeted fix removes it (for example the stale `open` value in `AppMenu`), the developer applies that fix instead of the retry timers and records why; the timers are then not added. Any fix stays in `src/components/SettingsModal.tsx`, `src/components/AppMenu.tsx` and `src/App.tsx`: no Carbon change, no new dependency, no change to `playwright.config.ts`.
+- `InformationModal.tsx` uses the same Carbon mechanism but is not part of the failure and of FR-APP-MENU-010. It is changed only if the proven cause lives in code both modals share; unrelated refactoring stays out.
+- No new state visible to the user, no request, no route, no browser storage. Accessible names, `aria-expanded`, entries, Tab containment (`enableFocusWrapWithoutSentinels`), `selectorPrimaryFocus` and saving stay as they are.
+
+Concurrency: the effect runs on the commit that closes the modal, before and after Carbon's timer. A second Escape is not needed and a repeated Escape while closed is a no-op. Slow devices only delay the timers; the checks on `document.activeElement` make each call safe to repeat. Compatibility: the effect depends only on the `launcherButtonRef` prop that already exists.
+
+### Backend, API and data
+
+Not affected: no endpoint, no schema, no migration, nothing deleted. `API_SPECIFICATION.md` is unchanged. Refactoring: none.
+
+### Tests
+
+All cases go into `tests/leboncoin-session-settings.spec.ts`, already in `testMatch`. Names start with the TC ID and `(#414)`, for example `TC-004 (#414) one Escape closes Settings from any control and focuses the menu control`. Reuse `mockApi`, `menuTrigger`, `sessionField`, `expectFocusInDialog`, `expectTabbingStaysInDialog`, `expectMenuClosed`, `throttleCpu` and `listReady`; add no helper that lengthens a timeout. Every focus assertion uses the default `expect` timeout.
+
+| Test case | Test file | Design |
+| --- | --- | --- |
+| TC-001 | `tests/leboncoin-session-settings.spec.ts` | Focus the control, hold `api.getGate`, press Enter, ArrowDown, Enter; the dialog "Settings" and "Loading settings…" are visible; `expectFocusInDialog`, `expectTabbingStaysInDialog`. |
+| TC-002 | same | Continue from TC-001: release the gate, wait for `sessionField(page)` enabled, `expectFocusInDialog`, `expectTabbingStaysInDialog`. |
+| TC-003 | same | Continue: one `Escape`; the dialog is hidden; `expectMenuClosed` (control focused, `aria-expanded="false"`). One Escape only. |
+| TC-004 | same | Loaded modal; for each of the session input, a remove button (use a mock with a saved session and token so the buttons exist), Cancel, Save and the close button: focus it with Tab/Shift+Tab (loop, bounded by 12 presses, read `document.activeElement`), press one Escape, `expectMenuClosed`, then reopen with Enter, ArrowDown, Enter. |
+| TC-005 | same | `api.getError = true`; open with Enter, ArrowDown, Enter; "Could not load settings" is visible; `expectFocusInDialog`, `expectTabbingStaysInDialog`; one Escape; `expectMenuClosed`. |
+| TC-006 | same | Hold `api.getGate`; open; press Escape while "Loading settings…" shows; dialog hidden; `expectMenuClosed`; release the gate afterwards so the mock is not left pending. |
+| TC-007 | same | `throttleCpu(page, context)`, `test.setTimeout(120_000)`; 5 rounds of TC-001 – TC-003 (hold and release the gate each round); after each round `expectMenuClosed` and no visible `[role=dialog]`. |
+| TC-008 | same | No new test: the owner or developer runs `npx playwright test tests/leboncoin-session-settings.spec.ts -g "QA-SET-F01" --repeat-each=10`; all 10 pass. Reported in the pull request. |
+| TC-009 | same | Two rounds with the same keys: one with `page.keyboard.press` calls back to back, one with `page.waitForTimeout(150)` between presses; both end with the closed modal and `expectMenuClosed`. The pause is part of the test's input, not a wait for an assertion. |
+| TC-010 | same | No new test: QA-SET-F01 stays as on `master` at line 919 (`await expect(menuTrigger(page)).toBeFocused();`, no `timeout` option). The tests stage must not edit that test. |
+| TC-011 | all specs | `npx playwright test` exits 0. |
+| TC-012 | repository | `gofmt -l .` prints nothing; `go vet ./...`, `go test ./...`, `node --test scripts/*.test.mjs`, `npm run build` exit 0. |
+
+Red gate: TC-007 and TC-009 are the likely failing tests on `master`, but the race is intermittent, so the red gate may pass or fail by chance. If the tests all pass before the fix, the tests stage records it in `no-tests.md` with a fault injection: replace the new focus effect (or Carbon's `launcherButtonRef`) with a delayed `trigger.blur()` after close, and check that TC-003, TC-004 and TC-007 fail, then restore the file (`git diff -- src` empty). Tests must not be weakened or made to fail on purpose.
+
+### Files to change
+
+- `src/components/SettingsModal.tsx` (focus return effect); `src/components/AppMenu.tsx` and `src/App.tsx` only if the diagnosis requires it.
+- `tests/leboncoin-session-settings.spec.ts` (TC-001 – TC-007, TC-009).
+- `doc/specifications/app-header-menu/technical.md` (record the proven cause, mark TS-APP-MENU-008 – 009 implemented), the Status line of `doc/specifications/app-header-menu/functional.md` (FR-APP-MENU-010 – 011 implemented) and section 15 of `doc/FUNCTIONAL_SPECIFICATIONS.md` only if its Status cell must change (it stays `implemented`).
+- Not changed: `API_SPECIFICATION.md`, `playwright.config.ts`, `vite.config.ts`, `scripts/`, `deploy/`, dependencies, backend.
+
+### Manual follow-up
+
+None required: the change needs nothing outside the editable paths. Risk: an intermittent race cannot be proven fixed by one green run; the 10-run check (TC-008) and the throttled rounds (TC-007) are the evidence, and the developer reports their results.
+
 ## Revision note
 
 2026-10-03, review amendment REV-SET-001: status updated to record the API approval of 2026-10-03.
@@ -177,3 +246,5 @@ Implemented: TS-APP-MENU-007. With `handleTriggerKeyDown` reduced to its Escape 
 2026-11-28, issue #223: TS-APP-MENU-006 added for FR-APP-MENU-008 (subject index status, documentation only).
 
 2026-11-28, issue #225: TS-APP-MENU-007 added for FR-APP-MENU-009 (throttled e2e tests for ArrowDown/ArrowUp right after opening; no production code change).
+
+2026-12-13, issue #414: TS-APP-MENU-008 and TS-APP-MENU-009 added for FR-APP-MENU-010 and FR-APP-MENU-011 (focus returns to the menu control after one Escape every time; the suite passes on `master`).
