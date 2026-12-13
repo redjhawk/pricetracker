@@ -223,7 +223,7 @@ The server is the source of truth for tracked items and price observations. The 
 | FR-20 | The item details view shows every successful item-price observation for the full tracking period; Amazon details also show every successful Amazon-sold second-hand offer observation. | Must |
 | FR-21 | The tracked-items list is split into Amazon and LeBoncoin tabs; search applies to the selected tab; the count and refresh cover all items ([FR-PLATFORM-TABS-*](specifications/platform-tabs/functional.md)). | Must |
 | FR-22 | The Item column shows the marketplace and listing ID below the title; there is no separate Marketplace column ([FR-TI-IDENTITY-*](specifications/tracked-items-identity/functional.md)). | Must |
-| FR-23 | A header icon menu on every page opens the Settings modal; Escape closes the menu even when pressed at once after opening (issue #215), and ArrowDown/ArrowUp pressed at once move focus to the entry after the first/the last entry, even on a slow device (issue #225) ([FR-APP-MENU-*](specifications/app-header-menu/functional.md)). | Must |
+| FR-23 | A header icon menu on every page opens the Settings modal; Escape closes the menu even when pressed at once after opening (issue #215), and ArrowDown/ArrowUp pressed at once move focus to the entry after the first/the last entry, even on a slow device (issue #225); one Escape closes the Settings modal and returns focus to the icon every time (issue #414) ([FR-APP-MENU-*](specifications/app-header-menu/functional.md)). | Must |
 | FR-24 | The operator can view, set, replace, and clear the LeBoncoin session in Settings; it is stored in the database ([FR-LBC-SET-*](specifications/leboncoin-session-settings/functional.md)). | Must |
 | FR-25 | LeBoncoin collection uses, renews, and stops using the saved session as specified, and records session-assisted outcomes ([FR-LBC-COL-*](specifications/leboncoin-session-collection/functional.md)). | Must |
 | FR-26 | A desktop helper captures a verified LeBoncoin session and prints it for pasting into Settings ([FR-LBC-CAP-*](specifications/leboncoin-session-capture/functional.md)); no session file is used ([FR-LBC-RM-*](specifications/leboncoin-session-file-removal/functional.md)). | Must |
@@ -338,7 +338,7 @@ Detailed, current requirements for features added after the initial v1 text. Whe
 | Item refresh | [item-refresh](specifications/item-refresh/functional.md) | implemented |
 | Platform tabs | [platform-tabs](specifications/platform-tabs/functional.md) | implemented |
 | Tracked item identity | [tracked-items-identity](specifications/tracked-items-identity/functional.md) | implemented |
-| Header menu | [app-header-menu](specifications/app-header-menu/functional.md) | implemented |
+| Header menu | [app-header-menu](specifications/app-header-menu/functional.md) | implemented; FR-APP-MENU-010–011 implemented (issue #414: one Escape closes the Settings modal and puts focus on the menu control every time, even on a busy or slow device; the full test suite passes) |
 | Application information | [app-information](specifications/app-information/functional.md) | implemented |
 | LeBoncoin session settings | [leboncoin-session-settings](specifications/leboncoin-session-settings/functional.md) | implemented; amended by FR-SECRET-* (issue #265) |
 | LeBoncoin session collection | [leboncoin-session-collection](specifications/leboncoin-session-collection/functional.md) | implemented |
