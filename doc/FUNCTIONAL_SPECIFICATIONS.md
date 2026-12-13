@@ -338,7 +338,7 @@ Detailed, current requirements for features added after the initial v1 text. Whe
 | Item refresh | [item-refresh](specifications/item-refresh/functional.md) | implemented |
 | Platform tabs | [platform-tabs](specifications/platform-tabs/functional.md) | implemented |
 | Tracked item identity | [tracked-items-identity](specifications/tracked-items-identity/functional.md) | implemented |
-| Header menu | [app-header-menu](specifications/app-header-menu/functional.md) | implemented; FR-APP-MENU-010–011 specified (issue #414: one Escape closes the Settings modal and puts focus on the menu control every time, even on a busy or slow device; the full test suite passes) |
+| Header menu | [app-header-menu](specifications/app-header-menu/functional.md) | implemented; FR-APP-MENU-010–011 implemented (issue #414: one Escape closes the Settings modal and puts focus on the menu control every time, even on a busy or slow device; the full test suite passes) |
 | Application information | [app-information](specifications/app-information/functional.md) | implemented |
 | LeBoncoin session settings | [leboncoin-session-settings](specifications/leboncoin-session-settings/functional.md) | implemented; amended by FR-SECRET-* (issue #265) |
 | LeBoncoin session collection | [leboncoin-session-collection](specifications/leboncoin-session-collection/functional.md) | implemented |

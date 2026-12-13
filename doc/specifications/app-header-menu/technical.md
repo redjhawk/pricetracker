@@ -174,8 +174,8 @@ The e2e test QA-SET-F01 failed on `master` (af9f8e0): after one Escape closed th
 
 | Technical ID | Functional IDs | Technical solution | Files | Verification |
 | --- | --- | --- | --- | --- |
-| TS-APP-MENU-008 | FR-APP-MENU-010, FR-APP-MENU-004 | The application, not only Carbon's timer, puts focus on the menu control once the Settings modal has closed (see Frontend). Behaviour unchanged when the keys are slow. | `src/components/SettingsModal.tsx` (and `src/App.tsx` only if the diagnosis points there) | TC-001 – TC-009 (issue #414) |
-| TS-APP-MENU-009 | FR-APP-MENU-011 | QA-SET-F01 keeps its focus check with the default expect timeout; new tests cover the repeated, throttled and error cases; all gates pass. | `tests/leboncoin-session-settings.spec.ts` | TC-010 – TC-012 (issue #414) |
+| TS-APP-MENU-008 | FR-APP-MENU-010, FR-APP-MENU-004 | Implemented. While open, the Settings modal closes on the first Escape from a capture-phase `keydown` listener, so the close button's tooltip can no longer swallow it; Carbon's `launcherButtonRef` then returns focus to the menu control (see Diagnosis and Frontend). Behaviour unchanged when the keys are slow. | `src/components/SettingsModal.tsx` | TC-001 – TC-009 (issue #414) |
+| TS-APP-MENU-009 | FR-APP-MENU-011 | Implemented. QA-SET-F01 keeps its focus check with the default expect timeout; new tests cover the repeated, throttled and error cases; all gates pass. | `tests/leboncoin-session-settings.spec.ts` | TC-010 – TC-012 (issue #414) |
 
 ### Diagnosis (developer, first step, not committed)
 
@@ -187,9 +187,11 @@ Current mechanism: `SettingsModal` passes `launcherButtonRef` to Carbon's `Modal
 2. Carbon's timer running while the trigger cannot take focus (the modal still covers it, or `launcherButtonRef.current` is not the focusable trigger).
 3. A state change in `AppMenu` (`open` prop and Carbon's internal state out of step after the item click) re-focusing or blurring the trigger.
 
-Record the proven cause in this section when the fix is done. If none of the three is proven, apply the fix below anyway: it removes the dependency on the order of timers.
+Proven cause (none of the three above): the Escape never reached the modal. Carbon's `Tooltip` around the modal's close icon button opens while that button has focus (or hover) and, when open, handles Escape with `event.stopPropagation()` in its React `onKeyDown`. React listens at the root element, so the native event stops there and Carbon `Modal`'s `document` `keydown` listener does not run: the first Escape only hides the tooltip and the modal stays open, so focus is never returned. Focus lands on the close button whenever the Tab/Shift+Tab moves end on it (net one Shift+Tab from Cancel with only Close and Cancel focusable, as in the loading and load-error states), which depends on the loading/loaded timing; hence the intermittent QA-SET-F01 failure. On the base branch TC-004 (close-button case), TC-005 and TC-007 (#414) failed in each of 3 runs; with the fix they pass.
 
 ### Frontend (TS-APP-MENU-008)
+
+Implemented (targeted fix, replacing the focus re-assertion below, which is not added): `SettingsModal.tsx` registers, while `open`, a `keydown` listener on `window` in the capture phase. On Escape, unless a save is in progress (same rule as `close()`), it calls `preventDefault()` and `onClose()`. It does not stop propagation; Carbon's own handler, when it also runs, calls the idempotent `onClose` again. Focus return stays with Carbon's `launcherButtonRef` timer, which runs once the modal has really closed. The planned design below is kept for the record.
 
 Design, chosen without asking the owner: the component that owns the launcher also owns the focus return, and it re-asserts it.
 
