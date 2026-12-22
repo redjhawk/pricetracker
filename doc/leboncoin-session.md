@@ -4,6 +4,27 @@ When LeBoncoin answers PriceFollower with a verification challenge (HTTP 403), y
 
 The helper uses a dedicated browser window with a fresh temporary profile: it does not read your personal browser profile and you do not sign in to LeBoncoin. It never clicks or solves a challenge for you; you complete any verification yourself. A session that works on your desktop is not guaranteed to be accepted from the server's device or network, and LeBoncoin can expire or reject it at any time.
 
+When Settings shows a warning about the saved session, you can also renew it from the interface itself, without the helper and without copy and paste: see [Renew the session from Settings](#renew-the-session-from-settings).
+
+## Renew the session from Settings
+
+When **Settings › LeBonCoin session** warns that LeBoncoin rejected the saved session, that a check using it failed, or that it expired or was revoked, a **Renew session** button appears next to the warning. It is not shown when no session is saved or when the saved session works.
+
+1. Select **Renew session**. The application starts a browser that runs on the PriceFollower server (not on your device) and shows it inside the Settings window. This takes a few seconds.
+2. Complete any verification LeBoncoin displays in that view: click or tap, press and drag, scroll and type in it as in a normal browser. Nothing is solved for you, and you do not sign in to LeBoncoin: no LeBoncoin credentials are involved. The view has no address bar and shows only LeBoncoin.
+3. As soon as LeBoncoin shows its normal content and gives the server browser its `datadome` cookie, the application saves that cookie as your LeBoncoin session and shows "LeBoncoin session renewed". You do nothing else. If LeBoncoin shows its content without a verification, this happens at once.
+
+Good to know:
+
+- Only the `datadome` cookie is kept. No other cookie, page content, history or browser data of the server browser is kept after the renewal, and the value is never shown, not even in the browser view or Settings (only the hint of its last 4 characters).
+- The renewal stops after a time limit (10 minutes), shown as the time left. **Cancel**, closing Settings, leaving the page or logging out also ends it and saves nothing. The saved session and its warning stay as they were.
+- In protected mode the renewal saves the session of the logged-in user only, and each user has one renewal at a time: starting another one, for example in another tab, ends the earlier one.
+- The cookie is obtained from the server's own network, where the application uses it, but acceptance by LeBoncoin and the lifetime of the session are not guaranteed: it can be rejected later like any other session, and the **Renew session** button then appears again.
+- If the renewal fails (the server cannot start its browser, LeBoncoin cannot be reached, the browser stopped, the time limit was reached or the session could not be saved), the message names the cause. Try again, or use the manual steps below.
+- The server needs Chromium or Google Chrome for this; see the installation documentation (`deploy/README.md`, "Browser for LeBoncoin session renewal"). No screen or display is needed on the server.
+
+Pasting a session and the desktop helper below keep working exactly as before and remain the alternative when the renewal cannot be used.
+
 ## Prerequisites
 
 - A desktop computer with a graphical session (Linux with X11 or Wayland, or macOS). Run the helper from a terminal opened in that desktop session.
@@ -56,7 +77,7 @@ Reopen **Settings**: the hint shows the last 4 characters of the session current
 
 ## Renew or clear
 
-- **Renew** when Settings reports a rejection, expiry or revocation, or when LeBoncoin checks fail with a verification challenge: run the helper again and paste the new line into Settings. The application also saves renewed cookies that LeBoncoin sends during successful checks.
+- **Renew** when Settings reports a rejection, expiry or revocation, or when LeBoncoin checks fail with a verification challenge: select **Renew session** in Settings (see above), or run the helper again and paste the new line into Settings. The application also saves renewed cookies that LeBoncoin sends during successful checks.
 - **Clear** by selecting **Remove session**, then **Save**. Until you save, **Undo session removal** keeps the session, and **Cancel** discards the removal. LeBoncoin checks then run without a session.
 
 ## Keep the value secret
