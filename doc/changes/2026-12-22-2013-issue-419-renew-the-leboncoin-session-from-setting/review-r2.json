@@ -1,0 +1,26 @@
+[
+  {
+    "file": "internal/renewal/chrome.go",
+    "line": 271,
+    "category": "readability",
+    "body": "The tuple assignment `method, call[\"errorReason\"] = \"Fetch.failRequest\", \"BlockedByClient\"` mixes a variable and a map write, and the `call` map is named like the `call` method. Suggested fix: write two plain branches (`if !allowed { go p.callOn(session, \"Fetch.failRequest\", map...); return }` then continue), as the code did before.",
+    "axis": "standards",
+    "id": "R2-01"
+  },
+  {
+    "file": "internal/renewal/chrome.go",
+    "line": 254,
+    "category": "readability",
+    "body": "`requestPaused(session string, inFrame bool, ...)` takes a boolean flag that changes the policy, and the main-frame call passes `p.session, false`. Suggested fix: derive it as `session != p.session`, or pass the policy (verification allowed or not), so the two arguments cannot disagree.",
+    "axis": "standards",
+    "id": "R2-02"
+  },
+  {
+    "file": "internal/renewal/chrome.go",
+    "line": 163,
+    "category": "nit",
+    "body": "`autoAttach` is declared in the middle of the file after its first use, while its sibling `documentPatterns` sits in the top var block. Suggested fix: put both next to each other beside the constants.",
+    "axis": "standards",
+    "id": "R2-03"
+  }
+]
