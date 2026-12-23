@@ -9,7 +9,6 @@ import {
   type LeboncoinSessionSettings,
   type SettingsChange,
 } from "../api/settings";
-import SessionRenewal from "./SessionRenewal";
 
 const claudeErrorCodes = ["INVALID_CLAUDE_TOKEN", "CLAUDE_TOKEN_REJECTED", "CLAUDE_UNREACHABLE"];
 
@@ -84,10 +83,6 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
   const [claudeInvalidMessage, setClaudeInvalidMessage] = useState("");
   const [removeSession, setRemoveSession] = useState(false);
   const [removeToken, setRemoveToken] = useState(false);
-  // Issue #419: a running session renewal and the notice of a successful one.
-  const [renewalActive, setRenewalActive] = useState(false);
-  const [renewedNotice, setRenewedNotice] = useState(false);
-  const [reload, setReload] = useState(0);
   const savingRef = useRef(false);
 
   useEffect(() => {
@@ -114,29 +109,8 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
       setInvalidMessage("");
       setSaveError(null);
       setChanged(false);
-      setRenewalActive(false);
-      setRenewedNotice(false);
-      setReload(0);
     };
   }, [open]);
-
-  // After a renewal saved a new session, only the session entry is loaded again (hint, revision, warning).
-  useEffect(() => {
-    if (!open || reload === 0) return;
-    let active = true;
-    getLeboncoinSession()
-      .then((loaded) => { if (active) setSettings(loaded); })
-      .catch((error) => { if (active) setLoadError(errorMessage(error)); });
-    return () => { active = false; };
-  }, [open, reload]);
-
-  function renewed() {
-    setRenewedNotice(true);
-    setValue("");
-    setRemoveSession(false);
-    setInvalidMessage("");
-    setReload((count) => count + 1);
-  }
 
   function close() {
     if (savingRef.current) return;
@@ -198,7 +172,7 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
         // Cancel is enabled in every state reached on open. The close icon button is avoided because
         // its tooltip consumes the first Escape press.
         selectorPrimaryFocus=".cds--modal-footer .cds--btn--secondary"
-        size={renewalActive ? "lg" : "sm"}
+        size="sm"
       >
         {loading && <InlineLoading description="Loading settings…" />}
         {loadError && (
@@ -211,14 +185,8 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
             className="modal-notification"
           />
         )}
-        {renewedNotice && (
-          <InlineNotification kind="success" title="LeBoncoin session renewed" lowContrast hideCloseButton className="modal-notification" />
-        )}
         {warning && (
           <InlineNotification kind="warning" subtitle={warning} lowContrast hideCloseButton className="modal-notification" />
-        )}
-        {!loadError && (warning !== null || renewalActive) && (
-          <SessionRenewal onRenewed={renewed} onActiveChange={setRenewalActive} />
         )}
         {changed && (
           <InlineNotification

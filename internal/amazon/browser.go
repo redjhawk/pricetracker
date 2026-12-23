@@ -13,13 +13,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
-	"pricefollower.local/internal/cdp"
 	"pricefollower.local/internal/model"
 )
 
@@ -256,7 +256,7 @@ func (c *BrowserCollector) pause(ctx context.Context) bool {
 
 // browserTab is a page of a browser started for one check.
 type browserTab struct {
-	browser    *cdp.Browser
+	browser    *cdpBrowser
 	session    string
 	removeTemp func()
 }
@@ -282,7 +282,7 @@ func (c *BrowserCollector) open(ctx context.Context, item model.Listing) (*brows
 	if c.options.NoSandbox {
 		args = append(args, "--no-sandbox")
 	}
-	browser, err := cdp.Launch(executable, append(args, "about:blank"))
+	browser, err := launchBrowser(executable, append(args, "about:blank"))
 	if err != nil {
 		removeTemp()
 		return nil, fmt.Errorf("browser could not start: %w", err)
@@ -337,32 +337,51 @@ func (t *browserTab) setUp(ctx context.Context, acceptLanguage string) error {
 		Product   string `json:"product"`
 		UserAgent string `json:"userAgent"`
 	}
-	if err := t.browser.Call(ctx, "", "Browser.getVersion", nil, &version); err != nil {
+	if err := t.browser.call(ctx, "", "Browser.getVersion", nil, &version); err != nil {
 		return err
 	}
 	// Amazon answers offered as a file must never be saved on the server's disk (issue #217).
-	if err := t.browser.Call(ctx, "", "Browser.setDownloadBehavior", map[string]any{"behavior": "deny"}, nil); err != nil {
+	if err := t.browser.call(ctx, "", "Browser.setDownloadBehavior", map[string]any{"behavior": "deny"}, nil); err != nil {
 		return err
 	}
 	var target struct {
 		TargetID string `json:"targetId"`
 	}
-	if err := t.browser.Call(ctx, "", "Target.createTarget", map[string]any{"url": "about:blank"}, &target); err != nil {
+	if err := t.browser.call(ctx, "", "Target.createTarget", map[string]any{"url": "about:blank"}, &target); err != nil {
 		return err
 	}
 	var attached struct {
 		SessionID string `json:"sessionId"`
 	}
-	if err := t.browser.Call(ctx, "", "Target.attachToTarget", map[string]any{"targetId": target.TargetID, "flatten": true}, &attached); err != nil {
+	if err := t.browser.call(ctx, "", "Target.attachToTarget", map[string]any{"targetId": target.TargetID, "flatten": true}, &attached); err != nil {
 		return err
 	}
 	t.session = attached.SessionID
 	for _, method := range []string{"Network.enable", "Page.enable"} {
-		if err := t.browser.Call(ctx, t.session, method, nil, nil); err != nil {
+		if err := t.browser.call(ctx, t.session, method, nil, nil); err != nil {
 			return err
 		}
 	}
-	return t.browser.Call(ctx, t.session, "Emulation.setUserAgentOverride", cdp.UserAgentOverride(version.Product, version.UserAgent, acceptLanguage), nil)
+	return t.browser.call(ctx, t.session, "Emulation.setUserAgentOverride", userAgentOverride(version.Product, version.UserAgent, acceptLanguage), nil)
+}
+
+// userAgentOverride returns the browser's own user agent and client hints without the headless marker.
+func userAgentOverride(product, userAgent, acceptLanguage string) map[string]any {
+	fullVersion := strings.TrimPrefix(strings.TrimPrefix(product, "HeadlessChrome/"), "Chrome/")
+	major, _, _ := strings.Cut(fullVersion, ".")
+	platform, architecture := "Linux x86_64", "x86"
+	if runtime.GOARCH == "arm64" {
+		platform, architecture = "Linux aarch64", "arm"
+	}
+	brands := []map[string]string{{"brand": "Chromium", "version": major}, {"brand": "Google Chrome", "version": major}, {"brand": "Not_A Brand", "version": "99"}}
+	fullVersions := []map[string]string{{"brand": "Chromium", "version": fullVersion}, {"brand": "Google Chrome", "version": fullVersion}, {"brand": "Not_A Brand", "version": "99.0.0.0"}}
+	return map[string]any{
+		"userAgent":      strings.Replace(userAgent, "HeadlessChrome/", "Chrome/", 1),
+		"acceptLanguage": acceptLanguage,
+		"platform":       platform,
+		"userAgentMetadata": map[string]any{"brands": brands, "fullVersionList": fullVersions, "fullVersion": fullVersion, "platform": "Linux",
+			"platformVersion": "", "architecture": architecture, "model": "", "mobile": false, "bitness": "64"},
+	}
 }
 
 // load navigates to target and waits for the page's load event within timeout. Without an error the
@@ -373,7 +392,7 @@ func (t *browserTab) load(ctx context.Context, target string, timeout time.Durat
 	responded := make(chan struct{}, 1)  // signalled when a document response is recorded
 	loaded := make(chan struct{})
 	var loadedOnce sync.Once
-	t.browser.On(t.session, func(method string, params json.RawMessage) {
+	t.browser.on(t.session, func(method string, params json.RawMessage) {
 		switch method {
 		case "Network.responseReceived":
 			var event struct {
@@ -409,7 +428,7 @@ func (t *browserTab) load(ctx context.Context, target string, timeout time.Durat
 		FrameID   string `json:"frameId"`
 		ErrorText string `json:"errorText"`
 	}
-	if err := t.browser.Call(loadContext, t.session, "Page.navigate", map[string]any{"url": target}, &navigation); err != nil {
+	if err := t.browser.call(loadContext, t.session, "Page.navigate", map[string]any{"url": target}, &navigation); err != nil {
 		if loadContext.Err() != nil {
 			// The answer may be arriving and already be in the HTTP cache (issue #233).
 			t.clearCache(ctx)
@@ -476,7 +495,7 @@ const cacheClearTimeout = 5 * time.Second
 func (t *browserTab) clearCache(ctx context.Context) {
 	clearContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), cacheClearTimeout)
 	defer cancel()
-	err := t.browser.Call(clearContext, t.session, "Network.clearBrowserCache", nil, nil)
+	err := t.browser.call(clearContext, t.session, "Network.clearBrowserCache", nil, nil)
 	if errors.Is(err, context.DeadlineExceeded) {
 		err = fmt.Errorf("Network.clearBrowserCache: no answer within %s", cacheClearTimeout)
 	}
@@ -554,7 +573,7 @@ func (t *browserTab) evaluate(ctx context.Context, script string, value any) err
 			Text string `json:"text"`
 		} `json:"exceptionDetails"`
 	}
-	if err := t.browser.Call(ctx, t.session, "Runtime.evaluate", map[string]any{"expression": script, "awaitPromise": true, "returnByValue": true}, &evaluation); err != nil {
+	if err := t.browser.call(ctx, t.session, "Runtime.evaluate", map[string]any{"expression": script, "awaitPromise": true, "returnByValue": true}, &evaluation); err != nil {
 		return err
 	}
 	if evaluation.ExceptionDetails != nil {
@@ -565,6 +584,6 @@ func (t *browserTab) evaluate(ctx context.Context, script string, value any) err
 
 // close ends the browser and removes a temporary profile.
 func (t *browserTab) close() {
-	t.browser.Close()
+	t.browser.close()
 	t.removeTemp()
 }

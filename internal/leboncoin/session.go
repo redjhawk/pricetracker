@@ -94,9 +94,6 @@ func datadomeFromCookieString(text string) (string, error) {
 	return values[0], nil
 }
 
-// ValidSessionValue reports whether value can be saved as a session (the renewal's cookie check).
-func ValidSessionValue(value string) bool { return validCookieValue(value) }
-
 func validCookieValue(value string) bool {
 	if len(value) == 0 || len(value) > maxSessionValueLength {
 		return false

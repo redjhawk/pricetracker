@@ -1,6 +1,4 @@
-// Package cdp drives a Chromium process through the Chrome DevTools Protocol over --remote-debugging-pipe.
-// The Amazon checks and the LeBoncoin session renewal use it.
-package cdp
+package amazon
 
 import (
 	"bufio"
@@ -10,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -18,17 +15,17 @@ import (
 	"unicode/utf8"
 )
 
-// Browser is a Chromium process driven through the Chrome DevTools Protocol over
+// cdpBrowser is a Chromium process driven through the Chrome DevTools Protocol over
 // --remote-debugging-pipe: JSON messages separated by NUL bytes, read by the browser on file
 // descriptor 3 and written by it on file descriptor 4.
-type Browser struct {
+type cdpBrowser struct {
 	cmd      *exec.Cmd
 	input    *os.File // written by us, read by the browser
 	output   *os.File // written by the browser, read by us
 	writeMu  sync.Mutex
 	mu       sync.Mutex
 	nextID   int64
-	pending  map[int64]chan message
+	pending  map[int64]chan cdpMessage
 	handlers map[string]func(method string, params json.RawMessage) // by session ID
 	read     chan struct{}                                          // closed when the reader stops
 	exited   chan struct{}                                          // closed when the process has exited
@@ -59,7 +56,7 @@ func (t *tailBuffer) String() string {
 	return string(t.data)
 }
 
-type message struct {
+type cdpMessage struct {
 	ID        int64           `json:"id,omitempty"`
 	Method    string          `json:"method,omitempty"`
 	SessionID string          `json:"sessionId,omitempty"`
@@ -70,12 +67,11 @@ type message struct {
 	} `json:"error,omitempty"`
 }
 
-// ErrBrowserExited reports that the browser process ended.
-var ErrBrowserExited = errors.New("the browser exited")
+var errBrowserExited = errors.New("the browser exited")
 
-// Launch starts the browser executable with args. The browser runs in its own process
-// group, so Close can end it with every child process.
-func Launch(executable string, args []string) (*Browser, error) {
+// launchBrowser starts the browser executable with args. The browser runs in its own process
+// group, so close can end it with every child process.
+func launchBrowser(executable string, args []string) (*cdpBrowser, error) {
 	browserInput, input, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -97,30 +93,27 @@ func Launch(executable string, args []string) (*Browser, error) {
 	if err != nil {
 		return nil, errors.Join(err, input.Close(), output.Close())
 	}
-	b := &Browser{cmd: cmd, input: input, output: output, pending: map[int64]chan message{},
+	b := &cdpBrowser{cmd: cmd, input: input, output: output, pending: map[int64]chan cdpMessage{},
 		handlers: map[string]func(string, json.RawMessage){}, read: make(chan struct{}), exited: make(chan struct{}), stderr: stderr}
 	go func() { _ = cmd.Wait(); close(b.exited) }() // the exit status is read from cmd.ProcessState
 	go b.readMessages()
 	return b, nil
 }
 
-// ExitError returns ErrBrowserExited with the browser's exit status and the end of its error output,
+// exitError returns errBrowserExited with the browser's exit status and the end of its error output,
 // waiting up to 2 s for the process to exit.
-func (b *Browser) ExitError() error {
+func (b *cdpBrowser) exitError() error {
 	select {
 	case <-b.exited:
 	case <-time.After(2 * time.Second):
-		return ErrBrowserExited
+		return errBrowserExited
 	}
 	status := b.cmd.ProcessState.String() // set by Wait before exited is closed
 	if tail := strings.TrimSpace(b.stderr.String()); tail != "" {
-		return fmt.Errorf("%w (%s): %s", ErrBrowserExited, status, lastBytes(tail, exitReasonBytes))
+		return fmt.Errorf("%w (%s): %s", errBrowserExited, status, lastBytes(tail, exitReasonBytes))
 	}
-	return fmt.Errorf("%w (%s)", ErrBrowserExited, status)
+	return fmt.Errorf("%w (%s)", errBrowserExited, status)
 }
-
-// Stopped is closed when the reader of the browser's messages stopped (the browser ended or closed its pipe).
-func (b *Browser) Stopped() <-chan struct{} { return b.read }
 
 // exitReasonBytes bounds the error output in an exit error so that, with the cause prefixes, it fits
 // in the 1,024 bytes of the logged cause: the browser usually prints its fatal reason last.
@@ -142,7 +135,7 @@ func lastBytes(text string, limit int) string {
 
 // readMessages dispatches the browser's messages: responses to their call, events to the handler of
 // their session.
-func (b *Browser) readMessages() {
+func (b *cdpBrowser) readMessages() {
 	defer close(b.read)
 	reader := bufio.NewReaderSize(b.output, 1<<20)
 	for {
@@ -150,36 +143,36 @@ func (b *Browser) readMessages() {
 		if err != nil {
 			return
 		}
-		var received message
-		if json.Unmarshal(data[:len(data)-1], &received) != nil {
+		var message cdpMessage
+		if json.Unmarshal(data[:len(data)-1], &message) != nil {
 			continue
 		}
 		b.mu.Lock()
-		if received.ID != 0 {
-			if response, ok := b.pending[received.ID]; ok {
-				response <- received
-				delete(b.pending, received.ID)
+		if message.ID != 0 {
+			if response, ok := b.pending[message.ID]; ok {
+				response <- message
+				delete(b.pending, message.ID)
 			}
 		}
-		handler := b.handlers[received.SessionID]
+		handler := b.handlers[message.SessionID]
 		b.mu.Unlock()
-		if received.ID == 0 && handler != nil {
-			handler(received.Method, received.Params)
+		if message.ID == 0 && handler != nil {
+			handler(message.Method, message.Params)
 		}
 	}
 }
 
-// On sets the event handler of a session. It runs on the reader goroutine and must not block.
-func (b *Browser) On(sessionID string, handler func(method string, params json.RawMessage)) {
+// on sets the event handler of a session. It runs on the reader goroutine and must not block.
+func (b *cdpBrowser) on(sessionID string, handler func(method string, params json.RawMessage)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.handlers[sessionID] = handler
 }
 
-// Call sends method to the browser (sessionID "" for the browser itself) and stores the answer in
+// call sends method to the browser (sessionID "" for the browser itself) and stores the answer in
 // result unless result is nil.
-func (b *Browser) Call(ctx context.Context, sessionID, method string, params, result any) error {
-	response := make(chan message, 1)
+func (b *cdpBrowser) call(ctx context.Context, sessionID, method string, params, result any) error {
+	response := make(chan cdpMessage, 1)
 	b.mu.Lock()
 	b.nextID++
 	id := b.nextID
@@ -205,29 +198,29 @@ func (b *Browser) Call(ctx context.Context, sessionID, method string, params, re
 	_, err = b.input.Write(append(data, 0))
 	b.writeMu.Unlock()
 	if err != nil {
-		return b.ExitError()
+		return b.exitError()
 	}
 	select {
-	case answer := <-response:
-		if answer.Error != nil {
-			return fmt.Errorf("%s: %s", method, answer.Error.Message)
+	case message := <-response:
+		if message.Error != nil {
+			return fmt.Errorf("%s: %s", method, message.Error.Message)
 		}
 		if result == nil {
 			return nil
 		}
-		return json.Unmarshal(answer.Result, result)
+		return json.Unmarshal(message.Result, result)
 	case <-b.read:
-		return b.ExitError()
+		return b.exitError()
 	case <-ctx.Done():
 		return ctx.Err()
 	}
 }
 
-// Close ends the browser: it asks it to close, waits up to 5 s, then kills its process group. It
+// close ends the browser: it asks it to close, waits up to 5 s, then kills its process group. It
 // returns once the process has exited and the reader has stopped.
-func (b *Browser) Close() {
+func (b *cdpBrowser) close() {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	_ = b.Call(ctx, "", "Browser.close", nil, nil) // the process group is killed below anyway
+	_ = b.call(ctx, "", "Browser.close", nil, nil) // the process group is killed below anyway
 	cancel()
 	select {
 	case <-b.exited:
@@ -240,23 +233,4 @@ func (b *Browser) Close() {
 	_ = b.input.Close()
 	_ = b.output.Close()
 	<-b.read
-}
-
-// UserAgentOverride returns the browser's own user agent and client hints without the headless marker.
-func UserAgentOverride(product, userAgent, acceptLanguage string) map[string]any {
-	fullVersion := strings.TrimPrefix(strings.TrimPrefix(product, "HeadlessChrome/"), "Chrome/")
-	major, _, _ := strings.Cut(fullVersion, ".")
-	platform, architecture := "Linux x86_64", "x86"
-	if runtime.GOARCH == "arm64" {
-		platform, architecture = "Linux aarch64", "arm"
-	}
-	brands := []map[string]string{{"brand": "Chromium", "version": major}, {"brand": "Google Chrome", "version": major}, {"brand": "Not_A Brand", "version": "99"}}
-	fullVersions := []map[string]string{{"brand": "Chromium", "version": fullVersion}, {"brand": "Google Chrome", "version": fullVersion}, {"brand": "Not_A Brand", "version": "99.0.0.0"}}
-	return map[string]any{
-		"userAgent":      strings.Replace(userAgent, "HeadlessChrome/", "Chrome/", 1),
-		"acceptLanguage": acceptLanguage,
-		"platform":       platform,
-		"userAgentMetadata": map[string]any{"brands": brands, "fullVersionList": fullVersions, "fullVersion": fullVersion, "platform": "Linux",
-			"platformVersion": "", "architecture": architecture, "model": "", "mobile": false, "bitness": "64"},
-	}
 }

@@ -60,8 +60,7 @@ type Service struct {
 	now           func() time.Time           // replaced by tests
 	random        func(n int64) int64        // draws the Amazon check times
 	schedulePause func(context.Context) bool
-	amazonGate    *amazonGate      // every Amazon request goes through it
-	renewals      *renewal.Manager // LeBoncoin session renewals (issue #419)
+	amazonGate    *amazonGate // every Amazon request goes through it
 	// beforePasswordCheck is a test hook called while a login holds the password-check slot.
 	beforePasswordCheck func(context.Context)
 }
@@ -125,7 +124,6 @@ func NewWithOptions(cfg config.Config, database *store.Store, options Options) *
 		refreshSlots: make(chan struct{}, 2), loginFailures: make(map[loginKey]loginFailures), now: options.Now, random: options.Random,
 		schedulePause: options.SchedulePause, amazonGate: newAmazonGate(database, options.Now), beforePasswordCheck: options.BeforePasswordCheck,
 	}
-	s.renewals = s.newRenewalManager(options)
 	s.scheduleUnscheduledAmazonItems()
 	return s
 }
@@ -163,9 +161,7 @@ func (s *Service) scheduleUnscheduledAmazonItems() {
 	}
 }
 
-// Close ends every server browser of a renewal and waits for the background work.
 func (s *Service) Close() {
-	s.renewals.Close()
 	s.stopWorkers()
 	s.workers.Wait()
 }

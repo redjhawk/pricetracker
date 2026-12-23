@@ -1442,6 +1442,16 @@ test("TC-023 (#419) closing Settings during a renewal sends the cancel request",
   await expect.poll(() => api.renewal.cancels).toBe(1);
 });
 
+test("TC-023 (#419) leaving the page during a renewal sends the cancel request", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  await page.goto("/");
+  await openLoaded(page);
+  await startRunningRenewal(page);
+  await page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })); });
+  await expect(renewalView(page)).toBeVisible();
+  await expect.poll(() => api.renewal.cancels).toBe(1);
+});
+
 test("TC-026 (#419) the time left is shown, then the time limit message", async ({ page, context }) => {
   const api = await mockApi(context, rejectedSession);
   const timeLimit = renewalFailures.find((failure) => failure.cause === "time_limit")!;
