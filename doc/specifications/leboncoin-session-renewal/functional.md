@@ -1,6 +1,6 @@
 # Functional specification: LeBoncoin session renewal from Settings
 
-Status: specified (issue #419)\
+Status: implemented (issue #419)\
 Owner: functional specification agent\
 User decision/reference: GitHub issue #419 ("Renew the LeBoncoin session from Settings with a browser running on the server"), decisions recorded in the [change folder](../../changes/2026-12-22-2013-issue-419-renew-the-leboncoin-session-from-setting/issue.md): a browser running on the server, offered only on failure, manual paste kept.
 

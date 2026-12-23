@@ -346,7 +346,7 @@ Detailed, current requirements for features added after the initial v1 text. Whe
 | LeBoncoin session settings | [leboncoin-session-settings](specifications/leboncoin-session-settings/functional.md) | implemented; amended by FR-SECRET-* (issue #265) |
 | LeBoncoin session collection | [leboncoin-session-collection](specifications/leboncoin-session-collection/functional.md) | implemented |
 | LeBoncoin session capture | [leboncoin-session-capture](specifications/leboncoin-session-capture/functional.md) | implemented |
-| LeBoncoin session renewal | [leboncoin-session-renewal](specifications/leboncoin-session-renewal/functional.md) | specified (issue #419) |
+| LeBoncoin session renewal | [leboncoin-session-renewal](specifications/leboncoin-session-renewal/functional.md) | implemented (issue #419) |
 | Session file removal | [leboncoin-session-file-removal](specifications/leboncoin-session-file-removal/functional.md) | implemented |
 | Claude token settings | [claude-token-settings](specifications/claude-token-settings/functional.md) | implemented; FR-CLT-SET-013 specified (issue #111); amended by FR-SECRET-* (issue #265); FR-CLT-SET-014 specified (issue #305) |
 | Masked secrets in Settings | [settings-secret-masking](specifications/settings-secret-masking/functional.md) | specified (issue #265); FR-SECRET-014 specified (issue #286) |
