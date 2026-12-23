@@ -29,3 +29,15 @@ Have `expired` return the final state and cause instead of overloading `""` (`in
 ## R1-10 Move `FindBrowser` from `internal/amazon` to `internal/cdp` so `internal/service/renewal.g
 
 Move `FindBrowser` from `internal/amazon` to `internal/cdp` so `internal/service/renewal.go:8` does not depend on the Amazon package.
+
+## R2-01 In `internal/renewal/chrome.go:271`, replace the tuple assignment `method, call["errorReas
+
+In `internal/renewal/chrome.go:271`, replace the tuple assignment `method, call["errorReason"] = ...` with an explicit early-return branch for the blocked case, and rename the `call` map to avoid clashing with the `call` method.
+
+## R2-02 In `internal/renewal/chrome.go:254`, drop the `inFrame` parameter of `requestPaused` and d
+
+In `internal/renewal/chrome.go:254`, drop the `inFrame` parameter of `requestPaused` and derive it as `session != p.session`, so the two arguments cannot disagree.
+
+## R2-03 In `internal/renewal/chrome.go:163`, move the `autoAttach` declaration next to `documentPa
+
+In `internal/renewal/chrome.go:163`, move the `autoAttach` declaration next to `documentPatterns` in the top var block.
