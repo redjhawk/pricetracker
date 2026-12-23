@@ -38,6 +38,10 @@ func (s *Server) Handler() http.Handler { return s.handler }
 // handleData routes the item and settings endpoints after handleAPI's access checks.
 func (s *Server) handleData(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
+	if isRenewalPath(path) {
+		s.handleRenewals(w, r)
+		return
+	}
 	if path == "/api/v1/settings/leboncoin-session" {
 		s.handleLeboncoinSession(w, r)
 		return
