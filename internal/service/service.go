@@ -21,6 +21,7 @@ import (
 	"pricefollower.local/internal/claude"
 	"pricefollower.local/internal/leboncoin"
 	"pricefollower.local/internal/model"
+	"pricefollower.local/internal/renewal"
 	"pricefollower.local/internal/store"
 )
 
@@ -87,6 +88,12 @@ type Options struct {
 	AmazonBrowserOrigin string
 	// BeforePasswordCheck is for tests only: called while a login holds the password-check slot.
 	BeforePasswordCheck func(context.Context)
+	// RenewalDriver starts the server browsers of LeBoncoin session renewals; nil = Chromium.
+	RenewalDriver renewal.Driver
+	// RenewalOrigin is for tests only: ChromeDriver.Origin of the default renewal driver.
+	RenewalOrigin string
+	// RenewalTiming shortens the renewal durations (tests); zero values keep the defaults.
+	RenewalTiming renewal.Timing
 }
 
 // browserNoSandboxVariable set to "true" starts the browser without its sandbox (containers, root).
