@@ -119,3 +119,7 @@ _Opened by the agent factory. When this issue is closed, the supervisor resumes 
 
 ## Comments by trusted authors
 
+### redjhawk at 2026-12-23T21:47:28Z
+
+The security scan failure was the tool, not this change: govulncheck was built with the system Go 1.24. Fixed on master by #422 (scan pinned to the go.mod toolchain, Go 1.26.12 for the net/http advisories) and #423 (Amazon browser tests on machines with Google Chrome). Resume the merge.
+
