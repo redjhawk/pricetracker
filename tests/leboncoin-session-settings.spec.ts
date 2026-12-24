@@ -1605,3 +1605,159 @@ test("TC-036 (#419) a failure is announced in an alert", async ({ page, context 
   await page.keyboard.press("Enter");
   await expect(dialog.getByRole("alert").filter({ hasText: failure.message })).toBeVisible();
 });
+
+// Issue #414 (FR-APP-MENU-010): one Escape closes Settings and focus returns to the menu control every time.
+// TC-008 (#414) is QA-SET-F01 run with --repeat-each=10; TC-010 (#414) is QA-SET-F01 itself, unchanged, with
+// the default expect timeout; TC-011 and TC-012 (#414) are the whole suite and the other gates passing.
+type Gated = { release: () => void };
+
+function holdSettings(api: Awaited<ReturnType<typeof mockApi>>): Gated {
+  const gated = { release: () => {} };
+  api.getGate = new Promise<void>((resolve) => { gated.release = resolve; });
+  return gated;
+}
+
+async function openSettingsByKeys(page: Page, pause = 0) {
+  for (const key of ["Enter", "ArrowDown", "Enter"]) {
+    await page.keyboard.press(key);
+    if (pause) await page.waitForTimeout(pause);
+  }
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+}
+
+// Tab/Shift+Tab (at most 12 presses) until the focused dialog control matches.
+async function focusDialogControl(page: Page, key: "Tab" | "Shift+Tab", label: RegExp) {
+  for (let i = 0; i < 12; i += 1) {
+    const focused = await page.evaluate(() => {
+      const element = document.activeElement as HTMLElement | null;
+      if (!element?.closest("[role=dialog]")) return "";
+      const labelled = element.id ? document.querySelector(`label[for="${element.id}"]`)?.textContent ?? "" : "";
+      return `${element.getAttribute("aria-label") ?? ""}|${labelled}|${element.textContent ?? ""}`;
+    });
+    if (label.test(focused)) return;
+    await page.keyboard.press(key);
+  }
+  throw new Error(`no dialog control matching ${label} reached with ${key}`);
+}
+
+// TC-001 – TC-003 in sequence: loading, loaded, one Escape.
+async function loadingLoadedEscapeRound(page: Page, api: Awaited<ReturnType<typeof mockApi>>, round: string) {
+  const gate = holdSettings(api);
+  await openSettingsByKeys(page);
+  await expect(page.getByText("Loading settings…"), `loading in ${round}`).toBeVisible();
+  await expectFocusInDialog(page);
+  await expectTabbingStaysInDialog(page);
+  gate.release();
+  await expect(sessionField(page)).toBeEnabled();
+  await expectFocusInDialog(page);
+  await expectTabbingStaysInDialog(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
+  await expectMenuClosed(page);
+}
+
+test("TC-001 (#414) while Settings loads, focus enters the modal and stays inside it", async ({ page, context }) => {
+  const api = await mockApi(context);
+  await listReady(page);
+  await menuTrigger(page).focus();
+  const gate = holdSettings(api);
+  await openSettingsByKeys(page);
+  await expect(page.getByText("Loading settings…")).toBeVisible();
+  await expectFocusInDialog(page);
+  await expectTabbingStaysInDialog(page);
+  gate.release();
+});
+
+test("TC-002 (#414) once Settings has loaded, focus stays inside the modal", async ({ page, context }) => {
+  const api = await mockApi(context);
+  await listReady(page);
+  await menuTrigger(page).focus();
+  const gate = holdSettings(api);
+  await openSettingsByKeys(page);
+  await expect(page.getByText("Loading settings…")).toBeVisible();
+  gate.release();
+  await expect(sessionField(page)).toBeEnabled();
+  await expectFocusInDialog(page);
+  await expectTabbingStaysInDialog(page);
+});
+
+test("TC-003 (#414) one Escape closes the loaded Settings and focuses the menu control", async ({ page, context }) => {
+  const api = await mockApi(context);
+  await listReady(page);
+  await menuTrigger(page).focus();
+  await loadingLoadedEscapeRound(page, api, "the only round");
+});
+
+test("TC-004 (#414) one Escape closes Settings from any control and focuses the menu control", async ({ page, context }) => {
+  await mockApi(context, activeSession, savedToken);
+  await listReady(page);
+  await menuTrigger(page).focus();
+  const controls: ["Tab" | "Shift+Tab", RegExp][] = [
+    ["Tab", /\|LeBonCoin session\|/],
+    ["Tab", /^\|\|Remove session$/],
+    ["Shift+Tab", /^\|\|Cancel$/],
+    ["Tab", /^\|\|Save$/],
+    ["Shift+Tab", /^Close\|/],
+  ];
+  for (const [key, label] of controls) {
+    await openSettingsByKeys(page);
+    await expect(sessionField(page)).toBeEnabled();
+    await focusDialogControl(page, key, label);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Settings" }), `closed from ${label}`).toBeHidden();
+    await expectMenuClosed(page);
+  }
+});
+
+test("TC-005 (#414) on a load error focus stays in Settings and one Escape focuses the menu control", async ({ page, context }) => {
+  const api = await mockApi(context);
+  api.getError = true;
+  await listReady(page);
+  await menuTrigger(page).focus();
+  await openSettingsByKeys(page);
+  await expect(page.getByText("Could not load settings")).toBeVisible();
+  await expectFocusInDialog(page);
+  await expectTabbingStaysInDialog(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
+  await expectMenuClosed(page);
+});
+
+test("TC-006 (#414) Escape while Settings loads closes it and focuses the menu control", async ({ page, context }) => {
+  const api = await mockApi(context);
+  await listReady(page);
+  await menuTrigger(page).focus();
+  const gate = holdSettings(api);
+  await openSettingsByKeys(page);
+  await expect(page.getByText("Loading settings…")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
+  await expectMenuClosed(page);
+  gate.release();
+});
+
+test("TC-007 (#414) slow machine: focus returns to the menu control in each of 5 rounds", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const api = await mockApi(context);
+  await listReady(page);
+  await throttleCpu(page, context);
+  await menuTrigger(page).focus();
+  for (let round = 1; round <= 5; round += 1) {
+    await loadingLoadedEscapeRound(page, api, `round ${round}`);
+    await expect(page.locator("[role=dialog]:visible"), `no dialog after round ${round}`).toHaveCount(0);
+  }
+});
+
+test("TC-009 (#414) keys pressed at once or with pauses end with the menu control focused", async ({ page, context }) => {
+  await mockApi(context);
+  await listReady(page);
+  await menuTrigger(page).focus();
+  for (const pause of [0, 150]) {
+    await openSettingsByKeys(page, pause);
+    await expect(sessionField(page)).toBeEnabled();
+    if (pause) await page.waitForTimeout(pause);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Settings" }), `closed with pause ${pause}`).toBeHidden();
+    await expectMenuClosed(page);
+  }
+});

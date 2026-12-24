@@ -138,6 +138,20 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
     setReload((count) => count + 1);
   }
 
+  // Carbon's Tooltip (the close button's, open while that button has focus or hover) stops Escape before it
+  // reaches the Modal's own document listener, so one Escape would only hide the tooltip (issue #414).
+  // Listening in the capture phase closes the modal on the first Escape whatever control has focus.
+  useEffect(() => {
+    if (!open) return;
+    function handleEscape(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape" || savingRef.current) return;
+      event.preventDefault();
+      onClose();
+    }
+    window.addEventListener("keydown", handleEscape, true);
+    return () => window.removeEventListener("keydown", handleEscape, true);
+  }, [open, onClose]);
+
   function close() {
     if (savingRef.current) return;
     onClose();
@@ -196,7 +210,7 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
         launcherButtonRef={launcherButtonRef}
         // Save and the field are disabled while loading, so Carbon's default target (Save) cannot take focus.
         // Cancel is enabled in every state reached on open. The close icon button is avoided because
-        // its tooltip consumes the first Escape press.
+        // its tooltip would show as soon as the modal opens.
         selectorPrimaryFocus=".cds--modal-footer .cds--btn--secondary"
         size={renewalActive ? "lg" : "sm"}
       >
