@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   compilar:
-    runs-on: arc-build
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

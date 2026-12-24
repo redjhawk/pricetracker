@@ -112,6 +112,6 @@ Then open the application, choose "Log in", and log in as `admin` to add users. 
 
 ## CI runners
 
-`release.yml` runs on the self-hosted runner `arc-build` in a k3s cluster. The agent factory (`factory*.yml`) runs on
-GitHub-hosted runners; the `arc-dev` scale set is no longer used by it. Their image, Helm values, install scripts and troubleshooting are
+`release.yml` and the agent factory (`factory*.yml`) run on GitHub-hosted runners (`ubuntu-latest`); the self-hosted
+`arc-build` and `arc-dev` scale sets are no longer used. Their image, Helm values, install scripts and troubleshooting stay
 in [arc/README.md](arc/README.md).
