@@ -105,18 +105,16 @@ func TestHTTPServerDocs_TC017_TechnicalSpecificationDescribesTheTestMechanism(t 
 }
 
 func TestHTTPServerDocs_TC018_SlowReaderCaseNamesNoBufferSetting(t *testing.T) {
-	cases := tableRow(readDoc(t, "../../doc/changes/*-issue-411-*/testcases.md"), "TC-005")
-	technical := tableRow(readDoc(t, "../../doc/specifications/http-server-timeouts/technical.md"), "TC-005")
+	// Only the permanent technical specification is read: the change folder is transient.
+	row := tableRow(readDoc(t, "../../doc/specifications/http-server-timeouts/technical.md"), "TC-005")
 	tests := readDoc(t, "http_server_limits_test.go")
-	if !strings.Contains(cases, "between 59 s and 65 s") {
-		t.Errorf("TC-005 does not hold the window between 59 s and 65 s: %s", cases)
+	if !strings.Contains(row, "between 59 s and 65 s") {
+		t.Errorf("technical.md TC-005 does not hold the window between 59 s and 65 s: %s", row)
 	}
-	for name, row := range map[string]string{"testcases.md": cases, "technical.md": technical} {
-		if row == "" || !strings.Contains(row, "loopback buffers") {
-			t.Errorf("%s TC-005 does not explain the loopback buffers: %s", name, row)
-		}
-		if strings.Contains(row, "SetReadBuffer") && !strings.Contains(tests, ".SetReadBuffer(") {
-			t.Errorf("%s TC-005 names SetReadBuffer, which the test does not call", name)
-		}
+	if !strings.Contains(row, "loopback buffers") {
+		t.Errorf("technical.md TC-005 does not explain the loopback buffers: %s", row)
+	}
+	if strings.Contains(row, "SetReadBuffer") && !strings.Contains(tests, ".SetReadBuffer(") {
+		t.Error("technical.md TC-005 names SetReadBuffer, which the test does not call")
 	}
 }

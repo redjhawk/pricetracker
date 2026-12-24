@@ -33,12 +33,7 @@ type Client struct {
 }
 
 func NewClient() *Client {
-	return NewClientWithURL(apiURL)
-}
-
-// NewClientWithURL returns a client sending its requests to url instead of the Messages API (tests).
-func NewClientWithURL(url string) *Client {
-	return &Client{http: &http.Client{Timeout: 120 * time.Second}, url: url}
+	return &Client{http: &http.Client{Timeout: 120 * time.Second}, url: apiURL}
 }
 
 type textBlock struct {

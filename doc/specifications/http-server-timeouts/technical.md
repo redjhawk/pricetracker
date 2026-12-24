@@ -111,7 +111,7 @@ The long timing cases (15 s to 65 s) are many; `TestHTTPServerLimits_Live` start
 | TC-015 | Same file. Reads `http_server.go`; when it contains `http.ErrAbortHandler`, the comment of `abortSlowBodies` must contain that the body must be read on the goroutine serving the request and that an abort on another goroutine stops the whole server. |
 | TC-016 | Same file. Reads `../../doc/use-cases/http-server-timeouts/UC-HTTP-TMO-001-…md` and `UC-HTTP-TMO-002-…md`; asserts the scoped postconditions and that UC-002 keeps "the request is handled and its response sent". |
 | TC-017 | Same file. Reads this document; asserts that when it names `runConcurrently` the test file defines `runConcurrently`, and that the parallel-subtest call is not named as the mechanism while the test files do not use it. |
-| TC-018 | Same file. Reads `testcases.md` of this change and this document; asserts the TC-005 row holds "between 59 s and 65 s", names no receive-buffer setting, and mentions the loopback buffers. |
+| TC-018 | Same file. Reads this document only (the change folder is transient); asserts the TC-005 row holds "between 59 s and 65 s", names no receive-buffer setting, and mentions the loopback buffers. |
 
 Red gate: TC-001 to TC-014 and TC-018 refer to `NewHTTPServer`, `maxHeaderBytes` and `Options.ClaudeURL`, which do not exist on `master`, so the package does not compile and the gate is red until the implementation. TC-014 to TC-018 check documents already written by the specification stages and this stage (they would pass on their own); the tests stage proves them by fault injection (remove the sentence, restore the old text) and records it in `no-tests.md`. No Playwright test.
 
