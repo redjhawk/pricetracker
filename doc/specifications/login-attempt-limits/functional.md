@@ -20,7 +20,7 @@ Terms:
 
 - **Client address:** the value of the `CF-Connecting-IP` header when the request carries one that is a valid IPv4 or IPv6 address; otherwise the address of the network connection the request came from.
 - **Pair:** a client address together with a username, the username compared case-insensitively (`Alice` and `alice` are the same username).
-- **Password check:** the verification of a submitted password, which takes about one second on the target device and runs one at a time.
+- **Password check:** the verification of a submitted password, which takes about one second on the target device and runs one at a time (about 6 seconds for a hash at the cost raised by issue #269, [password hash cost](../password-hash-cost/functional.md)).
 - **Locked pair:** a pair refused for 1 minute after 5 consecutive failed logins.
 
 ## Requirements
