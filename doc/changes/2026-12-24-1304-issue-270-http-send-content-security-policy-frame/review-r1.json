@@ -1,0 +1,18 @@
+[
+  {
+    "file": "internal/httpapi/server.go",
+    "line": 300,
+    "category": "readability",
+    "body": "The policy is one 400-character string literal, hard to review and diff. Build it from a slice of directives joined with \"; \" (img hosts as their own list) so each directive sits on its own line. The test constant can stay a full literal, so the exact value is still pinned.",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/httpapi/http_security_headers_test.go",
+    "line": 188,
+    "category": "nit",
+    "body": "TC007 falls back to default-src when script-src is absent. The served policy always has script-src, so the branch is dead logic that mirrors the spec but not the code. Check script-src directly.",
+    "axis": "standards",
+    "id": "R1-02"
+  }
+]
