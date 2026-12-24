@@ -1,8 +1,8 @@
 # Technical specification: masked secrets in Settings
 
-Status: ready (issue #265; TS-SECRET-017–019 added by issue #286)
+Status: ready (issue #265; TS-SECRET-017–019 added by issue #286; TS-SECRET-020 added by issue #289)
 Functional specification: [functional.md](functional.md), FR-SECRET-001–014; amended rows of [LeBoncoin session settings](../leboncoin-session-settings/functional.md) (FR-LBC-SET-001, 004, 008, 015–018), [Claude token settings](../claude-token-settings/functional.md) (FR-CLT-SET-003–005, 007, 008) and [session capture](../leboncoin-session-capture/functional.md) (FR-LBC-CAP-013)
-Test cases: [testcases.md](../../changes/2026-11-23-2247-issue-265-settings-stop-returning-the-saved-claude/testcases.md), TC-001–019 (issue #265); [testcases.md](../../changes/2026-11-24-0036-issue-286-treat-long-whitespace-only-leboncoin-ses/testcases.md), TC-001–005 (issue #286)
+Test cases: [testcases.md](../../changes/2026-11-23-2247-issue-265-settings-stop-returning-the-saved-claude/testcases.md), TC-001–019 (issue #265); [testcases.md](../../changes/2026-11-24-0036-issue-286-treat-long-whitespace-only-leboncoin-ses/testcases.md), TC-001–005 (issue #286); [testcases.md](../../changes/2026-12-24-1808-issue-289-limit-uc-secret-007-and-fr-secret-014-to/testcases.md), TC-001–004 (issue #289)
 API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), sections "Secret hint (issue #265)", "LeBoncoin session input", "Claude token object" and "Save settings"
 
 ## Summary
@@ -34,6 +34,7 @@ The server stops serializing the stored secrets. Both settings objects carry `sa
 | TS-SECRET-017 | SECRET-014, SECRET-004, SECRET-008, LBC-SET-006 | `sessionChangeFor` returns "untouched" for a whitespace-only `value` before `ParseSessionInput`, so the 8192-character input limit applies only to input that is not whitespace only (issue #286) | `internal/service/settings.go`, `internal/leboncoin/session.go` (doc comment only) | TC-001, TC-002, TC-004 of #286 |
 | TS-SECRET-018 | SECRET-014, SECRET-004, CLT-SET-004 | Claude token: already trimmed before the 1024-character check, so a whitespace-only token of any length is untouched; no code change | none | TC-003 of #286 |
 | TS-SECRET-019 | SECRET-014, LBC-SET-006, CLT-SET-004 | Frontend already sends no part for a blank input (`trim()`) and has no length check; no code change | none | TC-005 of #286 |
+| TS-SECRET-020 | SECRET-014, LBC-SET-006, CLT-SET-004, CLT-SET-011 | Wording only: the LeBoncoin 8192 limit applies to the input as pasted (`ParseSessionInput` checks `len(raw)` before trimming); the Claude 1024 limit applies after `strings.TrimSpace` (`tokenChangeFor` then `validateClaudeToken`). Behaviour documented, not changed (issue #289) | none (documentation and tests only) | TC-001–004 of #289 |
 
 ## API
 
@@ -273,6 +274,47 @@ Test names start with `TestLongWhitespace_TC00n_` (Go) or `long whitespace TC-00
 
 The existing check `internal/httpapi/settings_test.go:127` (8193 `v` → too long) stays valid. Commands: `go test ./...`, `go vet ./...`, `npm run build`, `npx playwright test`.
 
+## Per-entry length limits (issue #289)
+
+Documentation-only change. Review comment R1-02 on #287 found that the "too long" wording of FR-SECRET-014 and UC-SECRET-007 held for the LeBoncoin session but not for the Claude token. The functional specification and the use case are already corrected (stage 1); the code is correct as it is, so this change adds no production code.
+
+### Behaviour the documents now state (TS-SECRET-020)
+
+| Entry | Order of checks for a `value` | Measured on | Limit |
+| --- | --- | --- | --- |
+| LeBoncoin session | `sessionChangeFor`: whitespace only → untouched; else `ParseSessionInput`: `len(raw) > 8192` → `INVALID_SESSION` "too long", then trim, prefixes, extraction, validation | the input as pasted, surrounding whitespace included | 8192 |
+| Claude token | `tokenChangeFor`: `strings.TrimSpace`; blank → untouched; else `validateClaudeToken`: `len(token) > 1024` → `INVALID_CLAUDE_TOKEN` "too long", then character check; then `verifyClaudeToken` | the trimmed token | 1024 |
+
+Consequences covered by the test cases: 4100 spaces + a valid session + 4100 spaces is refused (raw length 8200); 2000 spaces + `sk-new` is verified and saved; 10 spaces + a 1025-character token is refused as too long before any verification; 2000 spaces + a 1024-character token reaches verification. A request body over 32 768 bytes is still `413 REQUEST_TOO_LARGE` before either rule (unchanged).
+
+### API
+
+`API_SPECIFICATION.md` ("LeBoncoin session input" line 322–323, "Save settings" line 491–494) already says that a whitespace-only value is untouched whatever its length and that the Claude server trims; it does not say per entry what the limits are measured on. Updated in this technical stage:
+
+- "LeBoncoin session input": add to the `400 INVALID_SESSION` "longer than 8192 characters and not whitespace only" item that the length is that of the input as sent, surrounding whitespace included.
+- "Save settings", `claudeToken.value`: say that the 1024-character limit applies to the token after the server trims surrounding whitespace, so leading or trailing whitespace never counts toward it.
+
+No field, status code, message or behaviour changes; the contract stays compatible.
+
+### Tiers
+
+- Backend: not affected (behaviour documented, not changed); no schema, migration, concurrency or logging change. No refactoring.
+- Frontend: not affected (no length check; blank inputs send no part; a non-blank input is sent as typed).
+- Tests: the cases only prove behaviour already on the base branch, so they need no manual step for the TDD red gate; the tests stage proves them by fault injection and records it in `no-tests.md`.
+
+### Tests (issue #289)
+
+Go tests live in a new file in the existing package, using the helpers of `internal/httpapi/secret_masking_test.go` (`newSettingsServer`, `withSecretNet`, `storeSecrets`, `storedSecrets`, `loadSettings`, `putSettings`, `settingsBody`, `sessionPart`, `tokenPart`, `assertError`, `assertStoredSession`, `assertStoredToken`, `assertHint`, `assertUntouchedSave`, `fake.verifications()`). Names start with `TestLimitScope_TC00n_`, so they do not collide with the #265 and #286 numbers. No Playwright test: the behaviour is a server rule and the frontend is not affected.
+
+| Test case | Test file(s) |
+| --- | --- |
+| TC-001 | `internal/httpapi/limit_scope_test.go` (new): `sessionPart` of 4100 spaces + a valid session value + 4100 spaces → `400 INVALID_SESSION` "too long"; stored session and revision unchanged; control with the value alone accepted |
+| TC-002 | `internal/httpapi/limit_scope_test.go`: 2000 spaces + `secretU` → 200, `fake.verifications()` equals `[secretU]`, hint of U; variant with Claude status 401 → `422 CLAUDE_TOKEN_REJECTED`, not "too long", T unchanged |
+| TC-003 | `internal/httpapi/limit_scope_test.go`: 10 spaces + 1025 `u` → `400 INVALID_CLAUDE_TOKEN` "too long", no verification, T unchanged; boundary 2000 spaces + 1024 `u` → one verification, no "too long" |
+| TC-004 | `internal/httpapi/limit_scope_test.go`: 9000 spaces for the session and 2000 for the token, then the mixed blank run (`longBlank`) → `assertUntouchedSave`, no verification |
+
+Commands: `go test ./...`, `go vet ./...`, `gofmt -l .`.
+
 ## Files to change
 
 - Backend: `internal/model/model.go`, `internal/store/store.go`, `internal/store/claude_token.go`, `internal/service/settings.go`, `internal/service/service.go`, `internal/httpapi/settings.go`, `internal/httpapi/server.go`.
@@ -280,6 +322,7 @@ The existing check `internal/httpapi/settings_test.go:127` (8193 `v` → too lon
 - Documentation: `doc/leboncoin-session.md` (done in this stage), this file, and the amendment notes in the [LeBoncoin session settings](../leboncoin-session-settings/technical.md), [Claude token settings](../claude-token-settings/technical.md) and [session capture](../leboncoin-session-capture/technical.md) technical specifications.
 - No change to the schema, the collector, AI reviews, auth, `playwright.config.ts`, `package.json` or `scripts/`.
 - Issue #286: `internal/service/settings.go` (rule and doc comment), `internal/leboncoin/session.go` (doc comment only), tests listed in "Tests (issue #286)"; `API_SPECIFICATION.md` and the TS-LBC-SET-009 / TS-CLT-SET-011 rows are updated in this technical stage. No frontend, schema or refactoring change; no manual follow-up.
+- Issue #289: `API_SPECIFICATION.md` (two sentences, done in this technical stage, see "Per-entry length limits"), `internal/httpapi/limit_scope_test.go` (new tests). `functional.md` and the UC-SECRET-007 file were corrected in the specification stage. No production code, frontend, schema or refactoring change; no manual follow-up.
 
 ## Tests
 
