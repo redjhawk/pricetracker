@@ -26,10 +26,14 @@ type adminUserJSON struct {
 	LastLoginAt *time.Time `json:"lastLoginAt"`
 }
 
-// handleAPI applies the access rules before routing: auth endpoints are always open,
-// admin endpoints need the admin, and other endpoints need a regular user in protected mode.
+// handleAPI applies the access rules before routing, after the request checks of API_SPECIFICATION.md:
+// auth endpoints are always open, admin endpoints need the admin, and other endpoints need a regular
+// user in protected mode.
 func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	if !checkRequest(w, r) {
+		return
+	}
 	path := r.URL.Path
 	if strings.HasPrefix(path, "/api/v1/auth/") {
 		s.handleAuth(w, r)

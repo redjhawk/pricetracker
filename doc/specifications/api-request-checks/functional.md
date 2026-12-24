@@ -1,6 +1,6 @@
 # Functional specification: JSON content type and same-origin checks on state-changing API requests
 
-Status: specified (issue #267)
+Status: implemented (issue #267)
 Owner: functional specification agent
 User decision/reference: GitHub issue #267 ("API: require JSON content type and same-origin requests on state-changing routes").
 
