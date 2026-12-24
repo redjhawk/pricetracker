@@ -1,22 +1,22 @@
 # Functional specification: HTTP server read and write timeouts
 
-Status: implemented (issue #411)
+Status: implemented (issue #411); wording of the request read limit aligned with the contract (issue #439, FR-HTTP-TMO-014)
 Owner: functional specification agent
 User decision/reference: GitHub issue #411 ("HTTP server: add read and write timeouts"), which carries issue #273 and the review follow-ups #307, #308, #335 and #336 of its first attempt (PR #306, closed without merging).
 
 ## Purpose and scope
 
-The PriceFollower server limits only the time a client may take to send its request headers (5 s) and to stay idle between requests (60 s). A client that sends its request body very slowly, or reads the response very slowly or not at all, keeps its connection and the server's resources without limit, and the size of the request headers is limited only by the default of the server library (1 MiB). The user asks for a time limit on reading the whole request (15 s), a time limit on sending the response (60 s, as saving Settings waits up to 20 s for the Claude token verification) and a smaller header size limit, without breaking any existing operation.
+The PriceFollower server limits only the time a client may take to send its request headers (5 s) and to stay idle between requests (60 s). A client that sends its request body very slowly, or reads the response very slowly or not at all, keeps its connection and the server's resources without limit, and the size of the request headers is limited only by the default of the server library (1 MiB). The user asks for a time limit on reading the request (15 s after its headers were received), a time limit on sending the response (60 s, as saving Settings waits up to 20 s for the Claude token verification) and a smaller header size limit, without breaking any existing operation.
 
 Actors: any HTTP client of the PriceFollower server: the operator's browser (and in protected mode every logged-in user and the administrator), the reverse proxy, and a slow or malicious client.
 
-Included: every request served by the PriceFollower server (frontend pages and files, API routes, session renewal frames), in open and protected mode, in production and in development mode; the documents of this change named by FR-HTTP-TMO-010 to 013.
+Included: every request served by the PriceFollower server (frontend pages and files, API routes, session renewal frames), in open and protected mode, in production and in development mode; the documents of this change named by FR-HTTP-TMO-010 to 014.
 
 Excluded: the 5 s header time limit and the 60 s idle limit, kept as today; the request body size limits of each route (`413 REQUEST_TOO_LARGE`), unchanged; the frontend development server of development mode; the reverse proxy's own limits; outgoing requests of the server (Amazon, LeBoncoin, Claude), whose time limits are unchanged; any new screen, message or setting.
 
 Terms (see the [glossary](../../GLOSSARY.md)):
 
-- **Request read limit:** 15 s, the time within which the server must have received a whole request, headers and body, counted from the start of the request.
+- **Request read limit:** 15 s, counted from the moment the request headers were received, within which the server must have received the rest of the request (its body); the headers themselves must arrive within the 5 s header time limit, so a whole request is bounded by about 20 s.
 - **Response write limit:** 60 s, the time within which the server must have sent a whole response, counted from the moment the request headers were received.
 - **Header size limit:** the largest request header block the server accepts.
 
@@ -37,6 +37,7 @@ Terms (see the [glossary](../../GLOSSARY.md)):
 | FR-HTTP-TMO-011 | Follow-up #335: the use case of a slow request body. | Its postconditions are scoped to the main flow, an endpoint that reads a request body: "the connection is closed, the request was not handled and no data changed"; its alternative for an endpoint without a request body keeps "the request is handled and its response sent". | The use case's postconditions do not state without qualification that no request was handled. |
 | FR-HTTP-TMO-012 | Follow-up #308: the technical specification describes how the long timing tests run. | It describes the mechanism the tests actually use; when they start subtests from goroutines (for example a `runConcurrently` helper) rather than with `t.Parallel()`, it says so and why (the `GOMAXPROCS` limit of `t.Parallel` would queue the long waits). | The technical specification names no mechanism the tests do not use. |
 | FR-HTTP-TMO-013 | Follow-up #307: the test case and the technical specification row of the slow reader (FR-HTTP-TMO-003). | They state no client receive buffer setting that the test does not make; when the test keeps the default buffers, they explain that the loopback connection buffers are much smaller than the response, so the server's writes block. The test case's expected result gives the [59 s, 65 s] tolerance of FR-HTTP-TMO-003. | The test case and the technical row match the test; the test case's Then line holds "between 59 s and 65 s". |
+| FR-HTTP-TMO-014 | Issue #439 (review finding R2-01 on #437): the documents that define the request read limit. | The glossary entry, the term of this specification and step 3 of UC-HTTP-TMO-001 state, as `API_SPECIFICATION.md` does, that the 15 s request read limit is counted from the moment the request headers were received, and none of them states that it is counted from the start of the request or that it bounds the whole request (headers and body) to 15 s. The behaviour of the server is unchanged. | Each of the three documents says "counted from the moment the request headers were received" (or the same meaning) for the request read limit; none holds "counted from the start of the request". |
 
 ## States and corner cases
 
@@ -54,6 +55,7 @@ Terms (see the [glossary](../../GLOSSARY.md)):
 - Every existing operation, including a 20 s Claude token verification, works as before; the 5 s header and 60 s idle limits are kept; development mode applies the same limits; one cut-off client affects no other (FR-HTTP-TMO-005 to 008).
 - `API_SPECIFICATION.md` documents the limits (FR-HTTP-TMO-009).
 - The follow-ups of PR #306 are applied to the new code and documents where they fit (FR-HTTP-TMO-010 to 013).
+- The glossary, this specification and UC-HTTP-TMO-001 count the request read limit from the received request headers, as the contract does (FR-HTTP-TMO-014).
 
 ## Open questions
 
