@@ -367,7 +367,7 @@ Detailed, current requirements for features added after the initial v1 text. Whe
 | Password hash cost | [password-hash-cost](specifications/password-hash-cost/functional.md) | implemented (issue #269) |
 | API request checks | [api-request-checks](specifications/api-request-checks/functional.md) | implemented (issue #267) |
 | HTTP security headers | [http-security-headers](specifications/http-security-headers/functional.md) | implemented (issue #270) |
-| HTTP server timeouts | [http-server-timeouts](specifications/http-server-timeouts/functional.md) | specified (issue #411) |
+| HTTP server timeouts | [http-server-timeouts](specifications/http-server-timeouts/functional.md) | implemented (issue #411) |
 | LeBoncoin old price | [leboncoin-old-price](specifications/leboncoin-old-price/functional.md) | implemented |
 | Amazon searches | [amazon-searches](specifications/amazon-searches/functional.md) | superseded (issue #111) |
 | Amazon human browsing | [amazon-human-browsing](specifications/amazon-human-browsing/functional.md) | superseded (issue #111) |

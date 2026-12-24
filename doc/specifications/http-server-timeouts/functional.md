@@ -1,6 +1,6 @@
 # Functional specification: HTTP server read and write timeouts
 
-Status: specified (issue #411)
+Status: implemented (issue #411)
 Owner: functional specification agent
 User decision/reference: GitHub issue #411 ("HTTP server: add read and write timeouts"), which carries issue #273 and the review follow-ups #307, #308, #335 and #336 of its first attempt (PR #306, closed without merging).
 

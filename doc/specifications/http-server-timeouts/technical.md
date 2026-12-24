@@ -1,6 +1,6 @@
 # Technical specification: HTTP server read and write timeouts
 
-Status: specified (issue #411)
+Status: implemented (issue #411)
 Functional specification: [functional.md](functional.md) (FR-HTTP-TMO-001..013).
 Use cases: `doc/use-cases/http-server-timeouts/` (UC-HTTP-TMO-001..007).
 Test cases: [testcases.md](../../changes/2026-12-24-1944-issue-411-http-server-add-read-and-write-timeouts/testcases.md) (TC-001..TC-018).
@@ -11,7 +11,7 @@ API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), "Conventions", bulle
 
 | Technical ID | Functional IDs | Technical solution | Files |
 | --- | --- | --- | --- |
-| TS-HTTP-TMO-001 | FR-HTTP-TMO-001, -008 | `http.Server.ReadTimeout = 15 s` (the deadline covers headers and body, counted from the start of the request). The handler chain is wrapped by `abortSlowBodies`: its request body wrapper turns a read error that is a deadline timeout into `panic(http.ErrAbortHandler)`, so net/http closes that one connection without any response and the handler never goes on (no insert, no settings save, no login counted). | `internal/httpapi/http_server.go` |
+| TS-HTTP-TMO-001 | FR-HTTP-TMO-001, -008 | `http.Server.ReadTimeout = 15 s` (the deadline covers headers and body, counted from the start of the request). The handler chain is wrapped by `abortSlowBodies`, which restarts the 15 s read deadline at the received headers for a request with a body; its request body wrapper turns a read error that is a deadline timeout into `panic(http.ErrAbortHandler)`, so net/http closes that one connection without any response and the handler never goes on (no insert, no settings save, no login counted). | `internal/httpapi/http_server.go` |
 | TS-HTTP-TMO-002 | FR-HTTP-TMO-002, -005 | Once the request is completely received, `abortSlowBodies` clears the connection read deadline (`http.NewResponseController(w).SetReadDeadline(time.Time{})`): at the first `io.EOF` of the body, or before calling the handler when the body is `http.NoBody`. A body-less `GET` is answered although the client keeps sending bytes. See "Why the deadline is cleared". | `internal/httpapi/http_server.go` |
 | TS-HTTP-TMO-003 | FR-HTTP-TMO-003, -008 | `http.Server.WriteTimeout = 60 s`: net/http sets the write deadline when the request headers are received, so a blocked response write fails 60 s after the request, the handler's writes return an error and the connection is closed. Nothing else is shared between connections. | `internal/httpapi/http_server.go` |
 | TS-HTTP-TMO-004 | FR-HTTP-TMO-004 | `http.Server.MaxHeaderBytes = 32 << 10` (constant `maxHeaderBytes`). net/http counts the request line and the headers, answers `431 Request Header Fields Too Large` itself and closes the connection. 32 KiB accepts 16 KiB blocks (and the usual cookie-heavy browser requests) and refuses 1 MiB. | `internal/httpapi/http_server.go` |
@@ -50,7 +50,7 @@ func NewHTTPServer(addr string, handler http.Handler) *http.Server {
 - `abortSlowBodies(next http.Handler) http.Handler`, per request:
   1. `rc := http.NewResponseController(w)` on the original `ResponseWriter` (the wrapper is the outermost handler, before `securityHeaders`).
   2. `r.Body == http.NoBody` (or nil): `_ = rc.SetReadDeadline(time.Time{})`, call `next`.
-  3. Otherwise replace `r.Body` with `*lateBody{body, rc}`: `Read` calls the inner body; on `errors.Is(err, os.ErrDeadlineExceeded)` it panics with `http.ErrAbortHandler`; on `io.EOF` (also returned together with the last bytes) it clears the read deadline once; `Close` delegates. Call `next`.
+  3. Otherwise set the read deadline to 15 s after the received headers (`rc.SetReadDeadline(time.Now().Add(requestReadLimit))`): net/http counts `ReadTimeout` from the start of its read on the connection, which for a new connection is the accept and may come a few milliseconds before the client starts its request, so a body would be cut just before 15 s from the client's view. The whole request stays bounded by 20 s (5 s headers + 15 s body), the window of FR-HTTP-TMO-001. Then replace `r.Body` with `*lateBody{body, rc}`: `Read` calls the inner body; on `errors.Is(err, os.ErrDeadlineExceeded)` it panics with `http.ErrAbortHandler`; on `io.EOF` (also returned together with the last bytes) it clears the read deadline once; `Close` delegates. Call `next`.
   4. The error of `SetReadDeadline` is ignored (a `ResponseWriter` without deadline support, such as a test recorder, keeps working; handler unit tests call handlers directly and never go through this wrapper).
 - The comment of `abortSlowBodies` holds the sentence of TS-HTTP-TMO-009 (TC-015 reads it).
 - Handlers wrap the body again with `http.MaxBytesReader`; the timeout error passes through it unchanged (it is not a `*http.MaxBytesError`), so the panic happens inside our `Read`, on the handler goroutine. `requestHasBody` of `request_checks.go` reads one byte on the same goroutine.
