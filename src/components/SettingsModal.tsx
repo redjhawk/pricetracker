@@ -9,6 +9,7 @@ import {
   type LeboncoinSessionSettings,
   type SettingsChange,
 } from "../api/settings";
+import SessionRenewal from "./SessionRenewal";
 
 const claudeErrorCodes = ["INVALID_CLAUDE_TOKEN", "CLAUDE_TOKEN_REJECTED", "CLAUDE_UNREACHABLE"];
 
@@ -83,6 +84,10 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
   const [claudeInvalidMessage, setClaudeInvalidMessage] = useState("");
   const [removeSession, setRemoveSession] = useState(false);
   const [removeToken, setRemoveToken] = useState(false);
+  // Issue #419: a running session renewal and the notice of a successful one.
+  const [renewalActive, setRenewalActive] = useState(false);
+  const [renewedNotice, setRenewedNotice] = useState(false);
+  const [reload, setReload] = useState(0);
   const savingRef = useRef(false);
 
   useEffect(() => {
@@ -109,8 +114,43 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
       setInvalidMessage("");
       setSaveError(null);
       setChanged(false);
+      setRenewalActive(false);
+      setRenewedNotice(false);
+      setReload(0);
     };
   }, [open]);
+
+  // After a renewal saved a new session, only the session entry is loaded again (hint, revision, warning).
+  useEffect(() => {
+    if (!open || reload === 0) return;
+    let active = true;
+    getLeboncoinSession()
+      .then((loaded) => { if (active) setSettings(loaded); })
+      .catch((error) => { if (active) setLoadError(errorMessage(error)); });
+    return () => { active = false; };
+  }, [open, reload]);
+
+  function renewed() {
+    setRenewedNotice(true);
+    setValue("");
+    setRemoveSession(false);
+    setInvalidMessage("");
+    setReload((count) => count + 1);
+  }
+
+  // Carbon's Tooltip (the close button's, open while that button has focus or hover) stops Escape before it
+  // reaches the Modal's own document listener, so one Escape would only hide the tooltip (issue #414).
+  // Listening in the capture phase closes the modal on the first Escape whatever control has focus.
+  useEffect(() => {
+    if (!open) return;
+    function handleEscape(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape" || savingRef.current) return;
+      event.preventDefault();
+      onClose();
+    }
+    window.addEventListener("keydown", handleEscape, true);
+    return () => window.removeEventListener("keydown", handleEscape, true);
+  }, [open, onClose]);
 
   function close() {
     if (savingRef.current) return;
@@ -150,7 +190,7 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
 
   const loaded = Boolean(settings && claudeToken);
   const loading = open && !loaded && !loadError;
-  const claudeHelp = "Paste the token printed by claude setup-token (Claude Pro/Max subscription). It is used for LeBoncoin AI reviews. Leave it empty to keep the saved token."
+  const claudeHelp = "Paste the token printed by claude setup-token (Claude Pro/Max subscription). It is used for Amazon and LeBoncoin AI reviews. Leave it empty to keep the saved token."
     + (claudeToken && !claudeToken.saved ? " AI reviews are unavailable until a token is saved." : "");
   const sessionHelp = "Paste the datadome value or a cookie string containing datadome=…. Leave it empty to keep the saved session.";
   const warning = settings ? sessionWarning(settings) : null;
@@ -170,9 +210,9 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
         launcherButtonRef={launcherButtonRef}
         // Save and the field are disabled while loading, so Carbon's default target (Save) cannot take focus.
         // Cancel is enabled in every state reached on open. The close icon button is avoided because
-        // its tooltip consumes the first Escape press.
+        // its tooltip would show as soon as the modal opens.
         selectorPrimaryFocus=".cds--modal-footer .cds--btn--secondary"
-        size="sm"
+        size={renewalActive ? "lg" : "sm"}
       >
         {loading && <InlineLoading description="Loading settings…" />}
         {loadError && (
@@ -185,8 +225,14 @@ export default function SettingsModal({ open, onClose, launcherButtonRef }: Prop
             className="modal-notification"
           />
         )}
+        {renewedNotice && (
+          <InlineNotification kind="success" title="LeBoncoin session renewed" lowContrast hideCloseButton className="modal-notification" />
+        )}
         {warning && (
           <InlineNotification kind="warning" subtitle={warning} lowContrast hideCloseButton className="modal-notification" />
+        )}
+        {!loadError && (warning !== null || renewalActive) && (
+          <SessionRenewal onRenewed={renewed} onActiveChange={setRenewalActive} />
         )}
         {changed && (
           <InlineNotification

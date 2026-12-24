@@ -1,6 +1,6 @@
 # API Contract — Approved
 
-**Status:** Initial contract approved 2026-09-24; Amazon second-hand offer, bulk refresh, LeBoncoin, and single-item refresh approved 2026-09-26; full item price history approved 2026-10-01; consecutive item price periods approved 2026-10-02; LeBoncoin session settings approved 2026-10-03; Claude token settings and AI reviews defined 2026-10-04 (agent-defined per AGENTS.md); LeBoncoin purchase goal defined 2026-10-04 (agent-defined); users and login phase 1 defined 2026-10-04 (agent-defined); Amazon searches defined 2026-10-07 (agent-defined, issue #56); session `version` field defined 2026-11-10 (agent-defined, issue #115); Amazon human-like checks behaviour defined 2026-11-20 (agent-defined, issue #168, no shape change); Amazon success response not opened as a page defined 2026-11-22 (agent-defined, issue #186, no shape change); Amazon unavailable listing on the browser's error page defined 2026-11-23 (agent-defined, issue #187, no shape change); masked Settings secrets defined 2026-11-23 (agent-defined, issue #265: settings objects return `saved`/`hint` instead of `value`, `PUT /api/v1/settings` gains explicit removal and treats an empty value as unchanged, `PUT /api/v1/settings/leboncoin-session` removed); Amazon thumbnail URLs restricted to Amazon image hosts over HTTPS defined 2026-11-24 (agent-defined, issue #275, no shape change).
+**Status:** Initial contract approved 2026-09-24; Amazon second-hand offer, bulk refresh, LeBoncoin, and single-item refresh approved 2026-09-26; full item price history approved 2026-10-01; consecutive item price periods approved 2026-10-02; LeBoncoin session settings approved 2026-10-03; Claude token settings and AI reviews defined 2026-10-04 (agent-defined per AGENTS.md); LeBoncoin purchase goal defined 2026-10-04 (agent-defined); users and login phase 1 defined 2026-10-04 (agent-defined); Amazon searches defined 2026-10-07 (agent-defined, issue #56); session `version` field defined 2026-11-10 (agent-defined, issue #115); Amazon human-like checks behaviour defined 2026-11-20 (agent-defined, issue #168, no shape change); Amazon success response not opened as a page defined 2026-11-22 (agent-defined, issue #186, no shape change); Amazon unavailable listing on the browser's error page defined 2026-11-23 (agent-defined, issue #187, no shape change); masked Settings secrets defined 2026-11-23 (agent-defined, issue #265: settings objects return `saved`/`hint` instead of `value`, `PUT /api/v1/settings` gains explicit removal and treats an empty value as unchanged, `PUT /api/v1/settings/leboncoin-session` removed); Amazon thumbnail URLs restricted to Amazon image hosts over HTTPS defined 2026-11-24 (agent-defined, issue #275, no shape change); Amazon item AI review and purchase goal defined 2026-11-25 (agent-defined, issue #305: Amazon `aiReview` object with `unavailableReason`, manual Amazon reviews, Amazon goals).
 
 ## Conventions
 
@@ -320,6 +320,127 @@ GET /api/v1/settings/leboncoin-session
 
 No item endpoint, field, status or result value changes. For LeBoncoin items checked with a saved session, `lastAttempt.message` (free text) may read “LeBoncoin rejected the saved session. Capture a new session and save it in Settings.” or “The saved LeBoncoin session has expired or was revoked. Save a new session in Settings.” or “The LeBoncoin session could not be read. The check will be retried at the next scheduled time.” with `result: "request_error"`. The session value never appears in item responses or messages.
 
+## LeBoncoin session renewal (issue #419)
+
+**Status: defined by the technical specification agent for issue #419** (AGENTS.md: agents decide API contracts). Additive: no existing endpoint, field or status changes. Technical source: [session renewal](doc/specifications/leboncoin-session-renewal/technical.md).
+
+A renewal runs a browser on the server (the server browser), shows it to the operator as a stream of JPEG frames, relays the operator's input, and saves the `datadome` cookie as the operator's session when LeBoncoin gives a usable one. All endpoints follow the access rules of the settings endpoints (open mode: anyone; protected mode: the logged-in user; the administrator gets `403 FORBIDDEN`), answer with `Cache-Control: no-store`, and are scoped to the settings owner: a renewal is visible to the owner who started it only, and any other owner gets `404 RENEWAL_NOT_FOUND` for its `id`. The cookie value never appears in any request or response.
+
+### Renewal object
+
+```json
+{
+  "renewal": {
+    "id": "5f0c1a7e9b3d4c2e8a6b1d0f3c7e9a42",
+    "state": "running",
+    "cause": null,
+    "message": null,
+    "remainingSeconds": 540,
+    "frame": 12,
+    "viewport": { "width": 360, "height": 600 }
+  }
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | 32 lowercase hexadecimal characters; names the renewal in the paths below. |
+| `state` | `starting` \| `running` \| `renewed` \| `cancelled` \| `failed` | `starting`: the server browser is starting and loading LeBoncoin. `running`: LeBoncoin is displayed and input is accepted. `renewed`: the session was saved (final). `cancelled`: ended by `DELETE` or by logout (final). `failed`: see `cause` (final). |
+| `cause` | string or `null` | Non-null only with `state: "failed"`: `browser_start` (the server browser could not start), `unreachable` (LeBoncoin could not be reached), `browser_lost` (the server browser stopped unexpectedly or the connection with it was lost), `time_limit`, `save_failed` (the session could not be saved), `started_elsewhere` (another renewal of the same owner was started). |
+| `message` | string or `null` | Non-null only with `state: "failed"`: one sentence naming the cause and the next action, to display as is. Fixed texts, listed below; never contains a value from the browser or the session. |
+| `remainingSeconds` | integer ≥ 0 | Seconds before the time limit while `starting` or `running`; `0` otherwise. The limit is 600 seconds from the start. |
+| `frame` | integer ≥ 0 | Number of the latest frame; `0` while there is none. Increases with each new frame. |
+| `viewport` | `{width, height}` integers | Size in CSS pixels of the server browser's page: the coordinate space of the frames and of the mouse input. |
+
+Messages by `cause`:
+
+| `cause` | `message` |
+| --- | --- |
+| `browser_start` | The server could not start a browser for the renewal. Try again later, or paste a session in Settings (for example one captured with the desktop helper). |
+| `unreachable` | LeBoncoin could not be reached from the server. Try again later, or paste a session in Settings (for example one captured with the desktop helper). |
+| `browser_lost` | The server browser stopped unexpectedly. Try again, or paste a session in Settings (for example one captured with the desktop helper). |
+| `time_limit` | The time limit of 10 minutes was reached before LeBoncoin gave a session. Start a renewal again, or paste a session in Settings (for example one captured with the desktop helper). |
+| `save_failed` | The session could not be saved. Try again, or paste a session in Settings (for example one captured with the desktop helper). |
+| `started_elsewhere` | A renewal was started elsewhere, for example in another tab or on another device. This one ended and saved nothing. |
+
+### Start a renewal
+
+```text
+POST /api/v1/settings/leboncoin-session/renewals
+Content-Type: application/json
+
+{"viewport": {"width": 360, "height": 600}}
+```
+
+The body is optional (an empty body or `{}` uses 1024 × 700); fields other than `viewport` are ignored (a Claude token or a session value sent here is never read or saved). `viewport.width` is an integer 320–1280 and `viewport.height` an integer 360–1000.
+
+- `202 Accepted` with the renewal object (`state: "starting"`, `remainingSeconds: 600`, `frame: 0`). The server browser is being started; poll the renewal until `running`. A renewal that the same owner has running is ended (`failed`, `started_elsewhere`) and a new one starts.
+- `400 INVALID_REQUEST` "Request must be empty or contain a valid viewport (width 320–1280, height 360–1000)." (not JSON, wrong types or out of range); `400 INVALID_JSON` as for other endpoints; `413 REQUEST_TOO_LARGE` over 1024 bytes.
+- `409 RENEWAL_NOT_OFFERED` "A renewal is only offered when the saved LeBoncoin session was rejected, failed, expired or was revoked." when the owner's session has `status` `none`, or `active` without a `lastAttempt` of outcome `rejected` or `failed` (the condition of the Settings warning, FR-LBC-REN-001). The check happens at the start only.
+- `405 METHOD_NOT_ALLOWED` with `Allow: POST` for any other method on this path.
+- `500 INTERNAL_ERROR`.
+
+Starting saves nothing and never changes the Claude token or the stored session.
+
+### Get a renewal (status and heartbeat)
+
+```text
+GET /api/v1/settings/leboncoin-session/renewals/{id}
+```
+
+`200 OK` with the renewal object. The client polls it about every 500 ms while the view is shown; each poll tells the server the view is alive. A renewal whose view neither polls nor sends input for 30 seconds is ended as `cancelled`. A finished renewal (`renewed`, `cancelled`, `failed`) stays readable until the owner starts another renewal or 10 minutes after it ended. `404 RENEWAL_NOT_FOUND` "The renewal was not found." for an unknown, expired or foreign `id`. `405` with `Allow: GET, DELETE`.
+
+### Get the latest frame
+
+```text
+GET /api/v1/settings/leboncoin-session/renewals/{id}/frame
+```
+
+`200 OK` with `Content-Type: image/jpeg`: the latest frame of the server browser, `viewport.width` × `viewport.height` pixels at most. A request counts as a heartbeat. `409 RENEWAL_NOT_RUNNING` "The renewal has no frame." while `frame` is `0` or after the renewal ended; `404 RENEWAL_NOT_FOUND`. `405` with `Allow: GET`. The client displays the frame in an `img` whose URL carries the frame number (`…/frame?n=12`; the query is ignored by the server).
+
+### Send input
+
+```text
+POST /api/v1/settings/leboncoin-session/renewals/{id}/input
+Content-Type: application/json
+
+{"events": [
+  {"type": "mouse", "action": "down", "x": 120, "y": 340},
+  {"type": "mouse", "action": "move", "x": 180, "y": 340},
+  {"type": "mouse", "action": "up", "x": 180, "y": 340},
+  {"type": "mouse", "action": "wheel", "x": 180, "y": 340, "deltaX": 0, "deltaY": 300},
+  {"type": "key", "key": "Enter"},
+  {"type": "text", "text": "hello"}
+]}
+```
+
+The events are applied in order to the server browser's page; the server never adds, removes or reorders events and never acts on the page itself.
+
+| Event | Fields | Rules |
+| --- | --- | --- |
+| mouse | `type: "mouse"`; `action`: `down` (left button pressed), `up` (left button released), `move` (pointer moved; with the button held it is a drag), `wheel`; `x`, `y`: integers; `deltaX`, `deltaY`: integers, `wheel` only (required there, otherwise absent) | `0 ≤ x ≤ viewport.width`, `0 ≤ y ≤ viewport.height`; `-2000 ≤ delta ≤ 2000`. A click is `down` then `up` at the same position. |
+| key | `type: "key"`, `key`: one of `Enter`, `Backspace`, `Delete`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `Home`, `End`, `PageUp`, `PageDown` | Pressed and released once. `Tab` and `Escape` are not forwarded and are rejected. |
+| text | `type: "text"`, `text`: string | 1–256 characters, no control characters; inserted as typed text. |
+
+- `204 No Content`: all events applied.
+- `400 INVALID_INPUT` "The input events are not valid." when the body is not JSON, `events` is missing, empty or has more than 64 events, or an event breaks a rule above; nothing is applied.
+- `404 RENEWAL_NOT_FOUND`.
+- `409 RENEWAL_NOT_RUNNING` "The renewal is not running." while `starting` and after it ended (input before the page is ready is rejected and not queued).
+- `413 REQUEST_TOO_LARGE` over 16 384 bytes.
+- `405` with `Allow: POST`.
+
+### Cancel a renewal
+
+```text
+DELETE /api/v1/settings/leboncoin-session/renewals/{id}
+```
+
+`204 No Content`. Ends the server browser, saves nothing and leaves the stored session, its hint and its warning unchanged; the renewal becomes `cancelled`. Idempotent: on a renewal that already ended it changes nothing (a `renewed` or `failed` renewal keeps its state) and still answers `204`. `404 RENEWAL_NOT_FOUND` for an unknown or foreign `id`. Logging out also ends the user's renewal as `cancelled`. The page sends this request when it is left (`fetch` with `keepalive`).
+
+### Effect on existing endpoints
+
+A renewal that succeeds replaces the owner's stored session exactly like a saved replacement (`revision` incremented, `status: "active"`, `expiresAt: null`, `revokedAt: null`, `lastAttempt: null`; the next `GET /api/v1/settings/leboncoin-session` shows the new `hint`), whatever the stored revision was when the renewal started; a Settings request that carries the earlier `revision` then gets `409 SESSION_CHANGED` as for any other change. It starts no price check and does not touch the Claude token. No other endpoint changes.
+
 ## Claude token settings and AI reviews (2026-10-04)
 
 **Status: defined by the technical specification agent on 2026-10-04** for change [leboncoin-ai-review](doc/changes/2026-10-04-0710-issue-4-leboncoin-ai-review/index.md) (no user confirmation required, AGENTS.md). Technical sources: [Claude token settings](doc/specifications/claude-token-settings/technical.md), [LeBoncoin AI review](doc/specifications/leboncoin-ai-review/technical.md). Additive: all earlier contracts above are unchanged. Responses carry the existing `Cache-Control: no-store`.
@@ -388,7 +509,7 @@ Compatibility (issue #265): both settings objects return `saved`/`hint` instead 
 
 ### AI review in the item details response
 
-`GET /api/v1/items/{id}` adds `aiReview`: an object for LeBoncoin items, `null` for Amazon items. `GET /api/v1/items` (list) does not include it. All other item fields are unchanged.
+`GET /api/v1/items/{id}` adds `aiReview`: an object for LeBoncoin items, `null` for Amazon items (superseded by issue #305: an object for Amazon items too, see "Amazon item AI review and purchase goal (issue #305)"). `GET /api/v1/items` (list) does not include it. All other item fields are unchanged.
 
 ```json
 "aiReview": {
@@ -431,7 +552,7 @@ Automatic reviews (server-side, asynchronous): after the first collection of a n
 POST /api/v1/items/{id}/ai-review
 ```
 
-No body. Fetches the current listing from LeBoncoin and reviews it asynchronously; does not record a price.
+No body. Fetches the current listing from LeBoncoin and reviews it asynchronously; does not record a price. Amazon items (issue #305) are reviewed from recorded data without any Amazon request and have two more refusals; see "Amazon item AI review and purchase goal (issue #305)".
 
 `202 Accepted`: `{ "requestedAt": "2026-10-04T10:00:00.000Z", "alreadyRunning": false }`. If a review is already running, no new one starts and `alreadyRunning` is `true`.
 
@@ -439,7 +560,7 @@ No body. Fetches the current listing from LeBoncoin and reviews it asynchronousl
 | --- | --- | --- | --- |
 | 404 | `ITEM_NOT_FOUND` | Unknown item | "Tracked item was not found." |
 | 409 | `CLAUDE_TOKEN_MISSING` | No Claude token saved | "Configure a Claude token in Settings." |
-| 422 | `AI_REVIEW_UNSUPPORTED` | Amazon item | "AI reviews are available for LeBoncoin items only." |
+| 422 | `AI_REVIEW_UNSUPPORTED` | Amazon item — no longer returned since issue #305 | "AI reviews are available for LeBoncoin items only." |
 | 405 | `METHOD_NOT_ALLOWED` | Method other than POST (`Allow: POST`) | "This method is not allowed for the route." |
 | 500 | `INTERNAL_ERROR` | Storage failure | "The server could not complete the request." |
 
@@ -451,11 +572,11 @@ Agent-defined per AGENTS.md for [LeBoncoin purchase goal](doc/specifications/leb
 
 ### Item response change
 
-All item responses (list, add, details) add `purchaseGoal`: string, `""` when no goal is set; always `""` for Amazon items. Leading/trailing whitespace is trimmed; no maximum length is enforced. Review objects do not include the goal.
+All item responses (list, add, details) add `purchaseGoal`: string, `""` when no goal is set; always `""` for Amazon items (superseded by issue #305: Amazon items have goals too). Leading/trailing whitespace is trimmed; no maximum length is enforced. Review objects do not include the goal.
 
 ### Add an item change
 
-`POST /api/v1/items` accepts an optional `purchaseGoal` string: `{ "url": "https://www.leboncoin.fr/ad/...", "purchaseGoal": "Install a light Linux distro" }`. It is trimmed and stored for LeBoncoin items and ignored for Amazon items. A non-string value returns `400 INVALID_JSON`. The request body limit is 1 MiB (`413 REQUEST_TOO_LARGE` above it). Other behavior is unchanged.
+`POST /api/v1/items` accepts an optional `purchaseGoal` string: `{ "url": "https://www.leboncoin.fr/ad/...", "purchaseGoal": "Install a light Linux distro" }`. It is trimmed and stored for LeBoncoin items and ignored for Amazon items (since issue #305 also stored for Amazon items). A non-string value returns `400 INVALID_JSON`. The request body limit is 1 MiB (`413 REQUEST_TOO_LARGE` above it). Other behavior is unchanged.
 
 ### Update the purchase goal
 
@@ -477,12 +598,34 @@ Request: `{ "purchaseGoal": "Install a light Linux distro" }` (`""` clears the g
 | 404 | `ITEM_NOT_FOUND` | Unknown item | "Tracked item was not found." |
 | 405 | `METHOD_NOT_ALLOWED` | Method other than PUT (`Allow: PUT`) | "This method is not allowed for the route." |
 | 413 | `REQUEST_TOO_LARGE` | Body over 1 MiB | "Request body is too large." |
-| 422 | `PURCHASE_GOAL_UNSUPPORTED` | Amazon item | "Purchase goals are available for LeBoncoin items only." |
+| 422 | `PURCHASE_GOAL_UNSUPPORTED` | Amazon item — no longer returned since issue #305 | "Purchase goals are available for LeBoncoin items only." |
 | 500 | `INTERNAL_ERROR` | Storage failure | "The server could not complete the request." |
 
 ### Effect on AI reviews
 
 Every review (automatic, manual, or goal change) reads the item's goal when the review runs. A non-empty goal is sent to Claude as the buyer's purchase goal, delimited as untrusted data; an empty goal leaves the request unchanged. The review structure is unchanged.
+
+### List the existing purchase goals (issue #304)
+
+Agent-defined for [purchase goal choice](doc/specifications/purchase-goal-choice/technical.md). Additive; no existing request or response changes.
+
+```text
+GET /api/v1/purchase-goals
+```
+
+`200 OK`: `{ "purchaseGoals": ["browsing", "Gaming", "gaming", "install a light Linux distro for my parents"] }`
+
+- The distinct non-empty `purchaseGoal` values of the requester's own items, LeBoncoin and Amazon (open mode: the open-mode items, which are all items). Items of other users and empty goals are never included.
+- Values are the full stored (trimmed) texts, line breaks included. Only exactly identical texts are merged; texts differing in letter case or spacing are separate entries.
+- Order: alphabetical, in three steps. First by the base letters: the text in Unicode lower case, with the Latin letters with diacritics mapped to their base letters (`à á â ã ä å` → `a`, `ç` → `c`, `ð` → `d`, `è é ê ë` → `e`, `ì í î ï` → `i`, `ñ` → `n`, `ò ó ô õ ö ø` → `o`, `ù ú û ü` → `u`, `ý ÿ` → `y`) and the ligatures expanded (`æ` → `ae`, `œ` → `oe`, `ß` → `ss`), compared in byte order. Then by the lower-case text. Then by the exact text (byte order). So `"écran"` comes between `"dessin"` and `"zoom"`, `"ecran"` before `"écran"`, and `"Gaming"` before `"gaming"`. Repeated reads return the same order.
+- No goal: `{ "purchaseGoals": [] }` (an array, never `null`).
+- The list is computed at each request; there is no stored list and no endpoint to rename or remove entries. Selecting a goal is client-side: the client sends its text through `POST /api/v1/items` or `PUT /api/v1/items/{id}/purchase-goal`, unchanged.
+- Access follows "Users and login": `401 AUTH_REQUIRED` without a session in protected mode, `403 FORBIDDEN` for `admin`, open without login in open mode.
+
+| Status | `code` | When | Example `message` |
+| --- | --- | --- | --- |
+| 405 | `METHOD_NOT_ALLOWED` | Method other than GET (`Allow: GET`) | "This method is not allowed for the route." |
+| 500 | `INTERNAL_ERROR` | Storage failure | "The server could not complete the request." |
 
 ## Users and login (phase 1, 2026-10-04)
 
@@ -567,7 +710,7 @@ Issue #42; see [technical specification](doc/specifications/leboncoin-old-price/
 
 ## Amazon searches (2026-10-07) — removed (issue #111)
 
-**Removed by issue #111 (2026-11-10); kept below only as history, not part of the current contract.** The routes `/api/v1/amazon-searches…` and `GET /api/v1/amazon/requests` now return `404 ROUTE_NOT_FOUND`; the item field `tracked`, `409 ITEM_NOT_TRACKED`, `409 AMAZON_REQUESTS_STOPPED`, Amazon `aiReview` objects (Amazon details return `aiReview: null` again), the search-item reuse on add and the untrack-on-delete behavior are gone. The current Amazon stop contract is "Amazon per-item stop (issue #111)" below. Rationale: [change index](doc/changes/2026-11-10-0141-issue-111-delete-amazon-searches/index.md).
+**Removed by issue #111 (2026-11-10); kept below only as history, not part of the current contract.** The routes `/api/v1/amazon-searches…` and `GET /api/v1/amazon/requests` now return `404 ROUTE_NOT_FOUND`; the item field `tracked`, `409 ITEM_NOT_TRACKED`, `409 AMAZON_REQUESTS_STOPPED`, Amazon `aiReview` objects (Amazon details return `aiReview: null` again, until issue #305 brings back an Amazon `aiReview` object of a different shape), the search-item reuse on add and the untrack-on-delete behavior are gone. The current Amazon stop contract is "Amazon per-item stop (issue #111)" below. Rationale: [change index](doc/changes/2026-11-10-0141-issue-111-delete-amazon-searches/index.md).
 
 Issue #56, agent-defined per AGENTS.md. Technical sources: [Amazon searches](doc/specifications/amazon-searches/technical.md), [Amazon human browsing](doc/specifications/amazon-human-browsing/technical.md), [Amazon AI review](doc/specifications/amazon-ai-review/technical.md). Rationale: [change index](doc/changes/2026-10-07-1117-issue-56-amazon-searches/index.md). Additive except where noted. All endpoints follow the existing access rules (owner-scoped in protected mode, open-mode owner otherwise); another owner's search returns `404 SEARCH_NOT_FOUND`. Responses carry `Cache-Control: no-store`.
 
@@ -695,3 +838,56 @@ Agent-defined per AGENTS.md. Technical source: [Amazon human-like checks](doc/sp
 - A failed browser check of an Amazon item is reported as before (`lastAttempt.result: "request_error"`, message "Amazon could not be reached for a price check.").
 - Issue #186: an Amazon answer with a success status (200–299) that the browser does not open as a page (a download such as `Content-Disposition: attachment`, or 204/205 without content) is such a failure: `lastAttempt.result: "request_error"`, item `status: "retrieval_error"`, second-hand status `check_error`, latest price and second-hand offer unchanged, and it counts toward the per-item stop. It is never `price_not_found`. A non-2xx answer that is not opened as a page is still classified by its status (404/410 → unavailable, other statuses → `request_error`). Refresh endpoints still answer `202`.
 - Issue #187: when such a non-opened answer is 404/410 (listing unavailable: `lastAttempt.result: "unavailable"`, item `status: "unavailable"`), no used-offer request is sent for that check; its second-hand status is `check_error` and the last detected second-hand offer is unchanged. A 404/410 page that the browser opens still gets its used-offer requests. Refresh endpoints still answer `202`.
+
+## Amazon item AI review and purchase goal (issue #305)
+
+Agent-defined per AGENTS.md. Technical source: [Amazon item AI review technical](doc/specifications/amazon-item-ai-review/technical.md). Rationale: the operator asked for the LeBoncoin purchase goal and AI review on Amazon items, reviewed only on request from the data recorded by the item's checks. Additive; LeBoncoin shapes and behaviour are unchanged. Responses carry the existing `Cache-Control: no-store`; access rules are unchanged (another owner's item is `404 ITEM_NOT_FOUND`).
+
+### AI review in the Amazon item details
+
+`GET /api/v1/items/{id}` returns `aiReview` as an object for Amazon items too (state fields as in "AI review in the item details response"). `GET /api/v1/items` still has no `aiReview`. The state object gains, for both platforms:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `unavailableReason` | `"stopped"`, `"no_current_price"` or `null` | Why no review can be requested now. `stopped`: `amazonStoppedAt` is set. `no_current_price`: no price recorded yet, or the latest Amazon answer is `price_not_found` or `unavailable` (a later `request_error` keeps the last price, so the item stays available). `stopped` wins when both apply. It ignores a check that is running and does not depend on `tokenConfigured`. Always `null` for LeBoncoin items. |
+
+The UI shows **Refresh AI review** only when `unavailableReason` is `null` (disabled when `tokenConfigured` is false or `running` is true) and shows the matching message otherwise. Reviews and history stay in the response whatever the reason.
+
+Amazon review object: same fields as the LeBoncoin one (`id`, `status`, `priceCents`, `createdAt`, `completedAt`, `review`, `errorMessage`). `priceCents` is the current Amazon price the review was based on. Amazon `review`:
+
+```json
+"review": {
+  "price": { "rating": "good_deal", "explanation": "…" },
+  "fairPrice": { "minCents": 11000, "maxCents": 13000 },
+  "recommendation": { "rating": "wait", "explanation": "…" }
+}
+```
+
+`price.rating` is one of `good_deal`, `fair`, `overpriced`; `recommendation.rating` is one of `buy`, `wait` (wait for a lower price), `avoid`; each `explanation` is non-empty English. `fairPrice`: integers ≥ 0 with `minCents ≤ maxCents`. No other part (condition, suggested offer, risks, missing information, seller questions, description vs photos). Failure messages are those of LeBoncoin reviews except "The listing could not be retrieved from LeBoncoin.", which never applies to Amazon. Review objects contain no goal and no customer rating.
+
+No Amazon review starts automatically: not on add, price checks, goal or token saves, restart by **Refresh price**, or upgrade.
+
+### Request an AI review of an Amazon item
+
+`POST /api/v1/items/{id}/ai-review` (no body) on an Amazon item answers `202 { "requestedAt": "…", "alreadyRunning": false }` as for LeBoncoin and reviews the item asynchronously from its recorded data: title, marketplace, current price and price history, Amazon-sold second-hand offer and its history, customer rating and number of ratings (recorded by Amazon checks, never returned by the API), and the purchase goal. It sends no Amazon request and does not record a price, an attempt, a schedule change or an Amazon failure. A failed review never counts toward the Amazon per-item stop. Clients poll `GET /api/v1/items/{id}` while `aiReview.running`.
+
+Refusals, checked in this order; nothing is stored:
+
+| Status | `code` | When | `message` |
+| --- | --- | --- | --- |
+| 404 | `ITEM_NOT_FOUND` | Unknown item | "Tracked item was not found." |
+| 409 | `AI_REVIEW_ITEM_STOPPED` | `unavailableReason` would be `stopped` (with or without a token) | "Amazon checks are stopped: restart the item with Refresh price to request an AI review." |
+| 409 | `AI_REVIEW_NO_CURRENT_PRICE` | `unavailableReason` would be `no_current_price` (with or without a token) | "No current price: an AI review needs a current Amazon price." |
+| 409 | `CLAUDE_TOKEN_MISSING` | No Claude token saved | "Configure a Claude token in Settings." |
+| 405 | `METHOD_NOT_ALLOWED` | Method other than POST (`Allow: POST`) | "This method is not allowed for the route." |
+| 500 | `INTERNAL_ERROR` | Storage failure | "The server could not complete the request." |
+
+`422 AI_REVIEW_UNSUPPORTED` is no longer returned for any item.
+
+### Purchase goal of Amazon items
+
+- Item responses: `purchaseGoal` is the stored (trimmed) goal of Amazon items too, `""` when none (items added before issue #305 have `""`).
+- `POST /api/v1/items`: the optional `purchaseGoal` is trimmed and stored for Amazon items too. Adding starts no review.
+- `PUT /api/v1/items/{id}/purchase-goal` on an Amazon item: `200 { "purchaseGoal", "changed", "reviewStarted": false }`; never starts a review; the next requested review uses the new goal. Other statuses as for LeBoncoin; `422 PURCHASE_GOAL_UNSUPPORTED` is no longer returned.
+
+Deleting an Amazon item deletes its goal, recorded customer rating and reviews.
