@@ -1,0 +1,5 @@
+[
+  {"id": "R1-01", "blocking": false, "reason": "Missing t.Helper() only affects the reported failure line; tests still fail correctly.", "followup": "note", "todo": "Add `t.Helper()` to glossaryReadLimit, functionalReadLimit and useCaseStep3 in `internal/httpapi/read_limit_wording_docs_test.go` (~line 47)."},
+  {"id": "R1-02", "blocking": false, "reason": "The issue is a documentation wording alignment, so asserting the agreed wording is the purpose of these tests; they prove their cases.", "followup": "note", "todo": "In `internal/httpapi/read_limit_wording_docs_test.go` (~line 65), state in the file comment that these are deliberate doc-lint tests coupled to the agreed wording, or relax them to the stable facts (15 s, header-relative, 20 s bound)."},
+  {"id": "R1-03", "blocking": false, "reason": "Readability only; the regexes work as intended.", "followup": "note", "todo": "Comment the TC004 regexes in `internal/httpapi/read_limit_wording_docs_test.go` (~line 78) with the wrong sentences they catch."}
+]
