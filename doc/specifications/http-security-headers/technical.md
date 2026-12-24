@@ -1,6 +1,6 @@
 # Technical specification: content security policy, frame and referrer headers
 
-Status: specified (issue #270)
+Status: implemented (issue #270)
 Functional specification: [functional.md](functional.md) (FR-HTTP-SEC-001..011).
 Use cases: `doc/use-cases/http-security-headers/` (UC-HTTP-SEC-001..006).
 Test cases: [testcases.md](../../changes/2026-12-24-1304-issue-270-http-send-content-security-policy-frame/testcases.md) (TC-001..TC-016).

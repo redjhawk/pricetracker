@@ -1,6 +1,6 @@
 # Functional specification: content security policy, frame and referrer headers
 
-Status: specified (issue #270)
+Status: implemented (issue #270)
 Owner: functional specification agent
 User decision/reference: GitHub issue #270 ("HTTP: send Content-Security-Policy, frame and referrer security headers").
 

@@ -361,7 +361,7 @@ Detailed, current requirements for features added after the initial v1 text. Whe
 | Login attempt limits | [login-attempt-limits](specifications/login-attempt-limits/functional.md) | implemented (issue #266); FR-LOGIN-LIM-012–014 implemented (issue #284, maintenance: this row says that FR-LOGIN-LIM-001–011 are implemented; no behaviour change) |
 | Session cookie security | [session-cookie-security](specifications/session-cookie-security/functional.md) | FR-COOKIE-001–006 implemented (issue #268); FR-COOKIE-007–009 specified (issue #293, maintenance: the `clientAddress` doc comment in `internal/httpapi/auth.go` is moved back directly above its function, leaving `secureRequest` with only its own comment; no behaviour change) |
 | API request checks | [api-request-checks](specifications/api-request-checks/functional.md) | implemented (issue #267) |
-| HTTP security headers | [http-security-headers](specifications/http-security-headers/functional.md) | specified (issue #270) |
+| HTTP security headers | [http-security-headers](specifications/http-security-headers/functional.md) | implemented (issue #270) |
 | LeBoncoin old price | [leboncoin-old-price](specifications/leboncoin-old-price/functional.md) | implemented |
 | Amazon searches | [amazon-searches](specifications/amazon-searches/functional.md) | superseded (issue #111) |
 | Amazon human browsing | [amazon-human-browsing](specifications/amazon-human-browsing/functional.md) | superseded (issue #111) |
