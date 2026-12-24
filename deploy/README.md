@@ -87,6 +87,17 @@ If that works but the service still times out, compare the service's environment
 
 After 5 consecutive failed Amazon requests the application logs `Amazon checks stopped after 5 consecutive failures` and stops every Amazon item. Fixing the cause does not restart them: press "Refresh price" on each Amazon item. A manual check runs even while stopped, and a successful answer restarts that item's scheduled checks.
 
+### Browser for LeBoncoin session renewal
+
+**Renew session** in Settings runs a browser on the server and shows it inside the page (see the [LeBoncoin session guide](../doc/leboncoin-session.md)). It uses the same Chromium or Google Chrome as the Amazon checks, found the same way (`PRICEFOLLOWER_BROWSER_PATH`, otherwise the service's `PATH`), with the same `PRICEFOLLOWER_BROWSER_NO_SANDBOX` setting, shared-memory note and writable configuration directory as above.
+
+- The browser runs headless: the server needs no screen, display server or desktop session.
+- The server must reach `https://www.leboncoin.fr` and LeBoncoin's verification provider (`captcha-delivery.com` and its subdomains) over outbound HTTPS.
+- Each running renewal uses one browser, about 300–500 MB of memory, for at most 10 minutes.
+- The browser profile is a temporary directory `pricefollower-renewal-*` in the system temporary directory, removed after each renewal however it ends. Only the `datadome` cookie is kept, as the user's LeBoncoin session.
+
+The server log shows one line per renewal end: `leboncoin session renewal ended: <state> <cause>` (for example `failed browser_start` when no browser could start). It never contains the session value.
+
 ## Administrator account
 
 Without regular users, PriceFollower works without login (open mode). To add users, create the `admin` account on the server, as the service user and with the service's data directory:

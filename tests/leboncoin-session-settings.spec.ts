@@ -40,6 +40,27 @@ const serverFailure = { status: 500, json: { error: { code: "INTERNAL_ERROR", me
 const invalidSession = { status: 400, json: { error: { code: "INVALID_SESSION", message: "No datadome cookie was found in the pasted text." } } };
 const unexpectedRequests = new WeakMap<BrowserContext, string[]>();
 
+// Issue #419: the session renewal API (API_SPECIFICATION.md, "LeBoncoin session renewal").
+const renewalsPath = "/api/v1/settings/leboncoin-session/renewals";
+const renewalId = "5f0c1a7e9b3d4c2e8a6b1d0f3c7e9a42";
+// A 1 × 1 JPEG served as every frame.
+const tinyJpeg = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
+type RenewalObject = {
+  id: string; state: string; cause: string | null; message: string | null;
+  remainingSeconds: number; frame: number; viewport: { width: number; height: number };
+};
+type RenewalEvent = { type: string; action?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; key?: string; text?: string };
+
+// The renewal object for a script entry: running frames are 1 before any input and 2 after it.
+function renewalObject(state: { renewal: { inputs: unknown[]; viewport: { width: number; height: number } } }, entry: Partial<RenewalObject>): RenewalObject {
+  const active = entry.state === "starting" || entry.state === "running";
+  return {
+    id: renewalId, cause: null, message: null, remainingSeconds: active ? 600 : 0,
+    frame: entry.state === "running" ? (state.renewal.inputs.length > 0 ? 2 : 1) : 0,
+    viewport: state.renewal.viewport, state: "starting", ...entry,
+  };
+}
+
 test.afterEach(async ({ context }) => {
   expect(unexpectedRequests.get(context)).toEqual([]);
 });
@@ -67,6 +88,18 @@ async function mockApi(context: BrowserContext, session: Session = activeSession
     puts: [] as SaveBody[],
     responses: [] as string[],
     unexpected: [] as string[],
+    // Issue #419: the session renewal. Each poll takes the next script entry; the last one repeats.
+    renewal: {
+      starts: [] as unknown[],
+      startReply: null as { status: number; json: unknown } | null,
+      script: [{ state: "starting" }, { state: "running" }] as Partial<RenewalObject>[],
+      inputs: [] as RenewalEvent[][],
+      polls: 0,
+      cancels: 0,
+      frames: [] as string[],
+      viewport: { width: 1024, height: 700 },
+      renewedSession: null as Session | null,
+    },
   };
   unexpectedRequests.set(context, state.unexpected);
   await context.route("**/*", async (route) => {
@@ -89,6 +122,35 @@ async function mockApi(context: BrowserContext, session: Session = activeSession
     if (url.pathname === "/api/v1/purchase-goals") return route.fulfill({ json: { purchaseGoals: [] } });
     const method = request.method();
     const path = url.pathname + url.search;
+    if (url.pathname === renewalsPath || url.pathname.startsWith(`${renewalsPath}/`)) {
+      const renewal = state.renewal;
+      const tail = url.pathname.slice(renewalsPath.length);
+      if (method === "POST" && tail === "") {
+        const body = request.postData() ? request.postDataJSON() : {};
+        renewal.starts.push(body);
+        if (body?.viewport) renewal.viewport = body.viewport;
+        if (renewal.startReply) return fulfill(renewal.startReply);
+        return fulfill({ status: 202, json: { renewal: renewalObject(state, { state: "starting" }) } });
+      }
+      if (method === "GET" && tail === `/${renewalId}`) {
+        renewal.polls += 1;
+        const entry = renewal.script.length > 1 ? renewal.script.shift()! : renewal.script[0];
+        if (entry.state === "renewed" && renewal.renewedSession) state.session = renewal.renewedSession;
+        return fulfill({ json: { renewal: renewalObject(state, entry) } });
+      }
+      if (method === "GET" && tail === `/${renewalId}/frame`) {
+        renewal.frames.push(url.search);
+        return route.fulfill({ status: 200, contentType: "image/jpeg", body: Buffer.from(tinyJpeg, "base64") });
+      }
+      if (method === "POST" && tail === `/${renewalId}/input`) {
+        renewal.inputs.push((request.postDataJSON() as { events: RenewalEvent[] }).events);
+        return route.fulfill({ status: 204 });
+      }
+      if (method === "DELETE" && tail === `/${renewalId}`) {
+        renewal.cancels += 1;
+        return route.fulfill({ status: 204 });
+      }
+    }
     if (method === "GET" && path === "/api/v1/items") {
       await state.listGate;
       await fulfill(state.listError
@@ -1203,6 +1265,345 @@ test("TC-005 (#225) ArrowDown and ArrowUp pressed once focus is on the first ent
   await expect(page.locator("[role=dialog]:visible")).toHaveCount(0);
   await expect(page).toHaveURL("/");
   expect(api.gets).toBe(1);
+});
+
+// Issue #419: renew the LeBoncoin session from Settings with a browser running on the server.
+const renewHelp = "Opens LeBoncoin in a browser running on the server, where you complete any verification. The new session is saved automatically.";
+const renewalInstructions = "Complete any verification LeBoncoin shows below.";
+const renewedText = "LeBoncoin session renewed";
+const warningSessions: { name: string; session: Session }[] = [
+  { name: "rejected", session: { ...activeSession, lastAttempt: { outcome: "rejected", attemptedAt: "2026-10-03T20:00:00Z" } } },
+  { name: "failed", session: { ...activeSession, lastAttempt: { outcome: "failed", attemptedAt: "2026-10-03T20:00:00Z" } } },
+  { name: "expired", session: { ...activeSession, status: "expired", expiresAt: "2026-10-02T10:00:00Z" } },
+  { name: "revoked", session: { ...activeSession, status: "revoked", revokedAt: "2026-10-03T21:00:00Z" } },
+];
+const rejectedSession = warningSessions[0].session;
+const renewalFailures: { cause: string; message: string }[] = [
+  { cause: "browser_start", message: "The server could not start a browser for the renewal. Try again later, or paste a session in Settings (for example one captured with the desktop helper)." },
+  { cause: "unreachable", message: "LeBoncoin could not be reached from the server. Try again later, or paste a session in Settings (for example one captured with the desktop helper)." },
+  { cause: "browser_lost", message: "The server browser stopped unexpectedly. Try again, or paste a session in Settings (for example one captured with the desktop helper)." },
+  { cause: "time_limit", message: "The time limit of 10 minutes was reached before LeBoncoin gave a session. Start a renewal again, or paste a session in Settings (for example one captured with the desktop helper)." },
+  { cause: "save_failed", message: "The session could not be saved. Try again, or paste a session in Settings (for example one captured with the desktop helper)." },
+];
+const elsewhereMessage = "A renewal was started elsewhere, for example in another tab or on another device. This one ended and saved nothing.";
+
+function renewButton(page: Page) {
+  return page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: /^Renew session/ });
+}
+
+function renewalCancelButton(page: Page) {
+  return page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: /^Cancel.*LeBoncoin session/ });
+}
+
+function renewalView(page: Page) {
+  return page.getByTestId("renewal-view");
+}
+
+function renewalSurface(page: Page) {
+  return page.getByTestId("renewal-surface");
+}
+
+async function startRunningRenewal(page: Page) {
+  await renewButton(page).click();
+  await expect(renewalView(page)).toBeVisible();
+  await expect(page.getByTestId("renewal-frame")).toBeVisible();
+}
+
+function sentEvents(api: Awaited<ReturnType<typeof mockApi>>) {
+  return api.renewal.inputs.flat();
+}
+
+for (const { name, session } of warningSessions) {
+  test(`TC-001 (#419) ${name} session: Renew session is offered next to the warning with its explanation`, async ({ page, context }) => {
+    await mockApi(context, session);
+    await page.goto("/");
+    const dialog = await openLoaded(page);
+    await expect(renewButton(page)).toBeVisible();
+    await expect(renewButton(page)).toBeEnabled();
+    await expect(dialog.getByText(renewHelp, { exact: true })).toBeVisible();
+  });
+}
+
+for (const { name, session } of [
+  { name: "no saved session", session: noSession },
+  { name: "saved session never used", session: activeSession },
+  { name: "last attempt accepted", session: { ...activeSession, lastAttempt: { outcome: "accepted", attemptedAt: timestamp } } },
+]) {
+  test(`TC-002 (#419) ${name}: no Renew session button`, async ({ page, context }) => {
+    const api = await mockApi(context, session);
+    await page.goto("/");
+    const dialog = await openLoaded(page);
+    await expect(dialog.getByRole("button", { name: /Renew session/ })).toHaveCount(0);
+    await expect(dialog.getByText(renewHelp)).toHaveCount(0);
+    expect(api.renewal.starts).toEqual([]);
+  });
+}
+
+test("TC-003 (#419) Renew session shows progress, then the view with instructions, time left and Cancel, in the same page", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  api.renewal.script = [{ state: "starting" }, { state: "starting" }, { state: "starting" }, { state: "running" }];
+  const bodies: string[] = [];
+  page.on("request", (request) => { bodies.push(request.postData() ?? ""); });
+  await page.goto("/");
+  const dialog = await openLoaded(page);
+  await tokenField(page).fill(tokenU);
+  await renewButton(page).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "Starting the server browser…" })).toBeVisible();
+  await expect(renewalView(page)).toBeVisible();
+  await expect(dialog.getByText(renewalInstructions)).toBeVisible();
+  await expect(page.getByTestId("renewal-time-left")).toHaveText(/Time left: \d+:\d\d/);
+  await expect(renewalCancelButton(page)).toBeVisible();
+  expect(context.pages()).toHaveLength(1);
+  expect(api.renewal.starts).toHaveLength(1);
+  expect(bodies.join("\n")).not.toContain(tokenU);
+});
+
+test("TC-006 (#419) clicks, drags and typing in the view are sent as input and the next frame is shown", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  await page.goto("/");
+  await openLoaded(page);
+  await page.evaluate(() => { (window as unknown as { notReloaded: boolean }).notReloaded = true; });
+  await startRunningRenewal(page);
+  const frame = page.getByTestId("renewal-frame");
+  await expect(frame).toHaveAttribute("src", /\/renewals\/5f0c1a7e9b3d4c2e8a6b1d0f3c7e9a42\/frame\?n=1$/);
+  const surface = renewalSurface(page);
+  const box = (await surface.boundingBox())!;
+  await surface.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await expect.poll(() => sentEvents(api).map((event) => `${event.type}:${event.action}`)).toEqual(["mouse:down", "mouse:up"]);
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 20, { steps: 4 });
+  await page.mouse.move(box.x + 100, box.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => sentEvents(api).filter((event) => event.action === "up")).toHaveLength(2);
+  const drag = sentEvents(api).slice(2).map((event) => event.action);
+  expect(drag[0]).toBe("down");
+  expect(drag).toContain("move");
+  expect(drag[drag.length - 1]).toBe("up");
+  await surface.focus();
+  await page.keyboard.type("ab");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sentEvents(api).filter((event) => event.type !== "mouse").map((event) => event.text ?? event.key).join("")).toBe("abEnter");
+  for (const event of sentEvents(api).filter((event) => event.type === "mouse")) {
+    expect(event.x).toBeGreaterThanOrEqual(0);
+    expect(event.x).toBeLessThanOrEqual(api.renewal.viewport.width);
+    expect(event.y).toBeGreaterThanOrEqual(0);
+    expect(event.y).toBeLessThanOrEqual(api.renewal.viewport.height);
+  }
+  await expect(frame).toHaveAttribute("src", /\/frame\?n=2$/);
+  expect(await page.evaluate(() => (window as unknown as { notReloaded?: boolean }).notReloaded)).toBe(true);
+});
+
+test("TC-008 (#419) the renewal view has no username, password or address input of its own", async ({ page, context }) => {
+  await mockApi(context, rejectedSession);
+  await page.goto("/");
+  await openLoaded(page);
+  await startRunningRenewal(page);
+  await expect(renewalView(page).locator("input[type=password]")).toHaveCount(0);
+  await expect(renewalView(page).locator("input, textarea, select")).toHaveCount(0);
+  await expect(renewalView(page).getByRole("textbox")).toHaveCount(0);
+});
+
+test("TC-015 (#419) a renewed state replaces the view by the success message with no further click", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  api.renewal.script = [{ state: "starting" }, { state: "running" }, { state: "running" }, { state: "renewed" }];
+  api.renewal.renewedSession = { ...activeSession, hint: "y7k2", revision: 8 };
+  await page.goto("/");
+  const dialog = await openLoaded(page);
+  await renewButton(page).click();
+  await expect(dialog.getByRole("status").filter({ hasText: renewedText })).toBeVisible();
+  await expect(renewalView(page)).toHaveCount(0);
+  await expect(dialog.getByText(sessionHint("y7k2"), { exact: true })).toBeVisible();
+  await expect(renewButton(page)).toHaveCount(0);
+  await expect(dialog.getByText(/rejected|failed|expired|revoked/)).toHaveCount(0);
+  expect(api.renewal.inputs).toEqual([]);
+});
+
+test("TC-023 (#419) Cancel sends the cancel request and shows the previous hint, warning and Renew session", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  await page.goto("/");
+  const dialog = await openLoaded(page);
+  await startRunningRenewal(page);
+  await renewalCancelButton(page).click();
+  await expect.poll(() => api.renewal.cancels).toBe(1);
+  await expect(renewalView(page)).toHaveCount(0);
+  await expect(dialog.getByText(sessionHint("9f3a"), { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/LeBoncoin rejected this session on 03 Oct 2026, 20:00 UTC/)).toBeVisible();
+  await expect(renewButton(page)).toBeVisible();
+});
+
+test("TC-023 (#419) closing Settings during a renewal sends the cancel request", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  await page.goto("/");
+  const dialog = await openLoaded(page);
+  await startRunningRenewal(page);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => api.renewal.cancels).toBe(1);
+});
+
+test("TC-023 (#419) leaving the page during a renewal sends the cancel request", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  await page.goto("/");
+  await openLoaded(page);
+  await startRunningRenewal(page);
+  await page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })); });
+  await expect(renewalView(page)).toBeVisible();
+  await expect.poll(() => api.renewal.cancels).toBe(1);
+});
+
+test("TC-026 (#419) the time left is shown, then the time limit message", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  const timeLimit = renewalFailures.find((failure) => failure.cause === "time_limit")!;
+  api.renewal.script = [
+    { state: "starting" },
+    ...Array(4).fill({ state: "running", remainingSeconds: 125 }),
+    ...Array(4).fill({ state: "running", remainingSeconds: 124 }),
+    { state: "failed", cause: "time_limit", message: timeLimit.message },
+  ];
+  await page.goto("/");
+  const dialog = await openLoaded(page);
+  await renewButton(page).click();
+  await expect(page.getByTestId("renewal-time-left")).toHaveText(/Time left: 2:0[45]/);
+  const alert = dialog.getByRole("alert").filter({ hasText: "time limit" });
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("Start a renewal again");
+  await expect(renewalView(page)).toHaveCount(0);
+});
+
+for (const { cause, message } of renewalFailures) {
+  test(`TC-028 (#419) ${cause} failure shows its message and offers Renew session again`, async ({ page, context }) => {
+    const api = await mockApi(context, rejectedSession);
+    api.renewal.script = [{ state: "starting" }, { state: "failed", cause, message }];
+    await page.goto("/");
+    let dialog = await openLoaded(page);
+    await renewButton(page).click();
+    await expect(dialog.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    await expect(dialog.getByText(renewedText)).toHaveCount(0);
+    await expect(renewButton(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    dialog = await openLoaded(page);
+    await expect(renewButton(page)).toBeVisible();
+  });
+}
+
+test("TC-031 (#419) a renewal started elsewhere shows its message", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  api.renewal.script = [{ state: "starting" }, { state: "running" }, { state: "failed", cause: "started_elsewhere", message: elsewhereMessage }];
+  await page.goto("/");
+  const dialog = await openLoaded(page);
+  await renewButton(page).click();
+  await expect(dialog.getByRole("alert").filter({ hasText: elsewhereMessage })).toBeVisible();
+  await expect(renewalView(page)).toHaveCount(0);
+});
+
+test("TC-034 (#419) with the offer visible, pasting and saving a session still works", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  await page.goto("/");
+  const dialog = await openLoaded(page);
+  await expect(renewButton(page)).toBeVisible();
+  await sessionField(page).fill(`datadome=${sessionN}`);
+  await saveButton(page).click();
+  await expect(dialog).toBeHidden();
+  expect(api.puts).toEqual([{ leboncoinSession: { value: `datadome=${sessionN}`, revision: 7 } }]);
+  expect(api.renewal.starts).toEqual([]);
+});
+
+test("TC-034 (#419) with the offer visible, Remove session then Save still removes the session", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  await page.goto("/");
+  const dialog = await openLoaded(page);
+  await expect(renewButton(page)).toBeVisible();
+  await dialogButton(page, "Remove session").click();
+  await expect(dialog.getByText(sessionPending, { exact: true })).toBeVisible();
+  await saveButton(page).click();
+  await expect(dialog).toBeHidden();
+  expect(api.puts).toEqual([{ leboncoinSession: { remove: true, revision: 7 } }]);
+  expect(api.renewal.starts).toEqual([]);
+});
+
+for (const width of [360, 320]) {
+  test(`TC-035 (#419) at ${width} px the renewal fits without horizontal scrolling and the whole page is reachable`, async ({ page, context }) => {
+    const api = await mockApi(context, rejectedSession);
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/");
+    await openLoaded(page);
+    const noHorizontalScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    await startRunningRenewal(page);
+    expect(await noHorizontalScroll()).toBe(true);
+    const sent = api.renewal.starts[0] as { viewport: { width: number; height: number } };
+    expect(sent.viewport.width).toBeGreaterThanOrEqual(320);
+    expect(sent.viewport.width).toBeLessThanOrEqual(width);
+    const surface = renewalSurface(page);
+    await surface.scrollIntoViewIfNeeded();
+    const box = (await surface.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await surface.click({ position: { x: box.width / 2, y: Math.min(box.height / 2, 100) } });
+    await page.mouse.move(box.x + 10, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 50, box.y + 10, { steps: 3 });
+    await page.mouse.up();
+    await surface.focus();
+    await page.keyboard.type("x");
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await dialog.getByRole("button", { name: "Scroll down" }).click();
+    await dialog.getByRole("button", { name: "Scroll up" }).click();
+    await expect.poll(() => sentEvents(api).filter((event) => event.action === "wheel").map((event) => event.deltaY)).toEqual([300, -300]);
+    await expect.poll(() => sentEvents(api).filter((event) => event.type === "text").map((event) => event.text).join("")).toBe("x");
+    expect(sentEvents(api).filter((event) => event.action === "down")).toHaveLength(2);
+    expect(await noHorizontalScroll()).toBe(true);
+    await renewalCancelButton(page).click();
+    await expect.poll(() => api.renewal.cancels).toBe(1);
+    expect(await noHorizontalScroll()).toBe(true);
+  });
+}
+
+// Tabs forward until locator has the focus.
+async function tabUntilFocused(page: Page, locator: ReturnType<Page["locator"]>, name: string) {
+  for (let i = 0; i < 30; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await locator.evaluate((element) => element === document.activeElement).catch(() => false)) return;
+  }
+  throw new Error(`Tab did not reach ${name}`);
+}
+
+test("TC-036 (#419) keyboard only: Renew session and Cancel are reachable and named, Tab leaves the view, states are announced", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  api.renewal.script = [{ state: "starting" }, { state: "starting" }, { state: "running" }];
+  await page.goto("/");
+  await menuTrigger(page).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await expect(sessionField(page)).toBeEnabled();
+  await expect(renewButton(page)).toHaveAccessibleName(/^Renew session.*LeBoncoin session/);
+  await tabUntilFocused(page, renewButton(page), "Renew session");
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("status").filter({ hasText: "Starting the server browser…" })).toBeVisible();
+  await expect(renewalSurface(page)).toBeVisible();
+  await expect(renewalCancelButton(page)).toHaveAccessibleName(/^Cancel.*LeBoncoin session/);
+  await tabUntilFocused(page, renewalSurface(page), "the renewal view");
+  await page.keyboard.press("Tab");
+  expect(await renewalSurface(page).evaluate((element) => element === document.activeElement)).toBe(false);
+  await expectFocusInDialog(page);
+  expect(sentEvents(api).filter((event) => event.key === "Tab" || event.key === "Escape")).toEqual([]);
+  await tabUntilFocused(page, renewalCancelButton(page), "Cancel");
+  api.renewal.script = [{ state: "renewed" }];
+  await expect(dialog.getByRole("status").filter({ hasText: renewedText })).toBeVisible();
+});
+
+test("TC-036 (#419) a failure is announced in an alert", async ({ page, context }) => {
+  const api = await mockApi(context, rejectedSession);
+  const [failure] = renewalFailures;
+  api.renewal.script = [{ state: "starting" }, { state: "failed", cause: failure.cause, message: failure.message }];
+  await page.goto("/");
+  const dialog = await openLoaded(page);
+  await renewButton(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("alert").filter({ hasText: failure.message })).toBeVisible();
 });
 
 // Issue #414 (FR-APP-MENU-010): one Escape closes Settings and focus returns to the menu control every time.

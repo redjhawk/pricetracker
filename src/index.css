@@ -414,6 +414,65 @@ input {
   margin-block-start: var(--cds-spacing-03);
 }
 
+/* Issue #419: the LeBoncoin session renewal with the server browser's view. */
+.session-renewal {
+  max-width: 100%;
+  margin-block-end: var(--cds-spacing-05);
+}
+
+.session-renewal-help,
+.session-renewal-time {
+  margin-block: var(--cds-spacing-03);
+  color: var(--cds-text-secondary);
+  font-size: 0.75rem;
+}
+
+.session-renewal-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.session-renewal-view {
+  max-width: 100%;
+  margin-block-end: var(--cds-spacing-03);
+}
+
+.session-renewal-screen {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--cds-border-subtle);
+  background: var(--cds-layer);
+}
+
+.session-renewal-screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.session-renewal-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  caret-color: transparent;
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+}
+
+.session-renewal-surface:focus {
+  outline: 2px solid var(--cds-focus);
+  outline-offset: -2px;
+}
+
+.session-renewal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cds-spacing-03);
+}
+
 .preview-note {
   margin: var(--cds-spacing-05) 0 0;
   color: var(--cds-text-secondary);

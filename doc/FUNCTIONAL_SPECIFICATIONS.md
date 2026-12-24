@@ -34,7 +34,7 @@ Prices are the item price only, in euros. Shipping, taxes, and other charges are
 
 **Latest price:** The value and timestamp from the latest successful observation. It may be stale if later checks have failed or been delayed.
 
-**LeBoncoin session:** The value of LeBoncoin's `datadome` cookie, obtained by the operator on a desktop browser and saved in Settings. LeBoncoin collection attempts send it when saved.
+**LeBoncoin session:** The value of LeBoncoin's `datadome` cookie, obtained by the operator on a desktop browser and saved in Settings, or obtained through a browser running on the server from Settings (session renewal, issue #419). LeBoncoin collection attempts send it when saved. Terms: [glossary](GLOSSARY.md).
 
 **Claude token:** A Claude Pro/Max subscription token produced by `claude setup-token`, saved in Settings and used for AI reviews.
 
@@ -103,6 +103,8 @@ A profile-style icon at the right end of the header, on every page, opens a menu
 One Save applies both entries; an error in either saves neither. An entry left empty, or containing only whitespace of any length (never rejected as too long, issue #286), keeps its saved secret exactly as it is (no re-verification, no session change); removing a secret is an explicit remove action applied by Save. Once saved, the session and token are never sent back by the server, not even to the modal (issue #265, [masked secrets](specifications/settings-secret-masking/functional.md)). Settings persist in the database across restarts and apply without restart. Details: [settings](specifications/leboncoin-session-settings/functional.md), [Claude token](specifications/claude-token-settings/functional.md), [header menu](specifications/app-header-menu/functional.md).
 
 To obtain a session, the operator runs a desktop helper script with a LeBoncoin listing URL, completes any LeBoncoin verification personally in a dedicated visible browser, and copies the printed `datadome=<value>` line into Settings ([session capture](specifications/leboncoin-session-capture/functional.md)). No session file is used ([removal record](deprecated/leboncoin-session-file.md)).
+
+When Settings warns that the saved session was rejected, failed, expired or was revoked, a **Renew session** action next to the warning opens a browser running on the PriceFollower server, displayed inside the application. The operator completes any LeBoncoin verification there personally (nothing is solved automatically, no LeBoncoin credentials are involved); as soon as LeBoncoin shows its normal content with a `datadome` cookie, the server saves it as the operator's session, with no copy and paste. Only LeBoncoin can be shown, the renewal has a time limit and can be cancelled, and nothing is saved on cancellation or failure. The paste and the desktop helper stay available (issue #419, [session renewal](specifications/leboncoin-session-renewal/functional.md)).
 
 ### 5.6 Review a LeBoncoin item with AI
 
@@ -243,6 +245,7 @@ The server is the source of truth for tracked items and price observations. The 
 | FR-41 | Once saved, the Claude token and LeBoncoin session are never sent back by the server; Settings shows whether each is saved with a masked hint (last 4 characters) and an empty input; an empty or whitespace-only input, of any length, keeps the secret unchanged (issue #286), removal is an explicit action, and the session-changed check applies only when the session is replaced or removed (issue #265) ([FR-SECRET-*](specifications/settings-secret-masking/functional.md)). | Must |
 | FR-42 | The session cookie set at login and cleared at logout is `Secure` when the request arrives over TLS or carries `X-Forwarded-Proto: https` (first entry, case-insensitive), and not `Secure` otherwise, so plain HTTP login keeps working in development; other cookie attributes are unchanged (issue #268) ([FR-COOKIE-*](specifications/session-cookie-security/functional.md)). | Must |
 | FR-43 | Specified (issue #305): Amazon items have a purchase goal and an AI review section with history and manual refresh only (no automatic review) on their details page; reviews use recorded check data (checks also record the customer rating) and are unavailable while the item is stopped or has no current price; the Claude token help text mentions Amazon and LeBoncoin reviews ([FR-AMZ-ITEM-AIR-*](specifications/amazon-item-ai-review/functional.md), FR-CLT-SET-014). | Must |
+| FR-44 | Specified (issue #419): when Settings warns about the saved LeBoncoin session, **Renew session** opens a browser running on the server, displayed in the application, where the operator completes any verification; a `datadome` cookie obtained with LeBoncoin's normal content is saved automatically as the operator's session; LeBoncoin only, time-limited, cancellable, usable on a phone; paste and desktop helper unchanged ([FR-LBC-REN-*](specifications/leboncoin-session-renewal/functional.md)). | Must |
 | FR-31 | When a LeBoncoin item is added, a listed old price is recorded once in its price history, dated when possible, otherwise labelled “Old price”; no new column ([FR-LBC-OLD-PRICE-*](specifications/leboncoin-old-price/functional.md)). | Must |
 
 ## 9. Important states and edge cases
@@ -343,6 +346,7 @@ Detailed, current requirements for features added after the initial v1 text. Whe
 | LeBoncoin session settings | [leboncoin-session-settings](specifications/leboncoin-session-settings/functional.md) | implemented; amended by FR-SECRET-* (issue #265) |
 | LeBoncoin session collection | [leboncoin-session-collection](specifications/leboncoin-session-collection/functional.md) | implemented |
 | LeBoncoin session capture | [leboncoin-session-capture](specifications/leboncoin-session-capture/functional.md) | implemented |
+| LeBoncoin session renewal | [leboncoin-session-renewal](specifications/leboncoin-session-renewal/functional.md) | implemented (issue #419) |
 | Session file removal | [leboncoin-session-file-removal](specifications/leboncoin-session-file-removal/functional.md) | implemented |
 | Claude token settings | [claude-token-settings](specifications/claude-token-settings/functional.md) | implemented; FR-CLT-SET-013 specified (issue #111); amended by FR-SECRET-* (issue #265); FR-CLT-SET-014 specified (issue #305) |
 | Masked secrets in Settings | [settings-secret-masking](specifications/settings-secret-masking/functional.md) | specified (issue #265); FR-SECRET-014 specified (issue #286) |

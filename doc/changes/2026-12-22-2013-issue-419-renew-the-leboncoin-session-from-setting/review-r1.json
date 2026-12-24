@@ -1,0 +1,82 @@
+[
+  {
+    "file": "internal/renewal/chrome.go",
+    "line": 245,
+    "category": "security",
+    "body": "FR-LBC-REN-005: \"The server browser shows only LeBoncoin France and the verification content LeBoncoin displays ... A link, redirect or new window leading to another site is not opened.\" requestPaused checks AllowedURL only for main-frame documents and continues every sub-frame Document request to any host. Out-of-process iframes are also auto-attached and resumed with Runtime.runIfWaitingForDebugger without Fetch being enabled on their session, so their navigations are not paused at all. A link with target=_self inside any iframe on a LeBoncoin page (an ad frame, an embedded third-party widget) therefore navigates that frame to an arbitrary site, and the operator sees and uses it inside the view. The requirement is then only partly met, and the server browser can browse non-LeBoncoin sites from the server's network. Suggested fix: for sub-frame Document requests, allow only AllowedURL hosts, the verification provider (captcha-delivery.com and its subdomains, the host already used by observeScript) and the test origin, and fail the rest with BlockedByClient. Enable Fetch with the same Document pattern on each auto-attached iframe session before calling Runtime.runIfWaitingForDebugger. Add a chrome_test case that pauses a sub-frame request to https://other.example/ and expects Fetch.failRequest.",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/renewal/manager.go",
+    "line": 475,
+    "category": "bug",
+    "body": "FR-LBC-REN-009: \"End the server browser and save nothing: the stored session, its hint and its warning are unchanged\" after Cancel or logout. FR-LBC-REN-012: the earlier renewal \"saves nothing\" when another one is started. store() calls save(r.ctx, ...) outside the mutex and records the outcome afterwards with finish(). If Cancel, CancelOwner, a second Start (started_elsewhere) or Manager.Close runs after ReplaceLeboncoinSession committed but before finish(stateRenewed), finishLocked records cancelled or failed/started_elsewhere first, and the later finish(renewed) is ignored. The session is replaced while the API reports a renewal that \"ended and saved nothing\". Also, if the context is cancelled during the transaction, the save fails and logs \"could not be saved\" for a renewal that was cancelled. Suggested fix: under the mutex, mark the renewal as saving before calling save, so that Cancel, CancelOwner and Start treat a saving renewal as already decided (they wait for it or leave it alone). Run the save with context.WithoutCancel(r.ctx) and record renewed or save_failed from its result.",
+    "axis": "spec",
+    "id": "R1-02"
+  },
+  {
+    "file": "tests/leboncoin-session-settings.spec.ts",
+    "line": 1435,
+    "category": "test",
+    "body": "TC-023 lists the corner case \"Leaving the page sends cancel\" (FR-LBC-REN-009: \"leaves the page, closes the browser tab\"; TS-LBC-REN-006: \"the page cancels with fetch(keepalive) on pagehide\"). The TC-023 e2e tests cover only the Cancel button and closing the Settings modal, which use the unmount path. No test dispatches pagehide or navigates away during a running renewal, so a broken or removed pagehide listener in SessionRenewal.tsx would not be detected. Suggested fix: add a case that starts a running renewal, then navigates the page away (page.goto to another route, or dispatches a pagehide event) and expects api.renewal.cancels to reach 1.",
+    "axis": "spec",
+    "id": "R1-03"
+  },
+  {
+    "file": "internal/service/renewal.go",
+    "line": 35,
+    "category": "readability",
+    "body": "Primitive obsession / mysterious inline condition: the `LastAttempt.Outcome == \"rejected\" || == \"failed\"` expression is built at the call site and passed as a boolean to renewalOffered, splitting one rule over two places. Pass the session (or make renewalOffered take status and last attempt) and keep the rule in one function; use named constants for the outcome strings if the package has them.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/service/auth.go",
+    "line": 315,
+    "category": "readability",
+    "body": "Magic string `user.Role == \"user\"` and a second SessionUser lookup inside Logout, which adds a DB read and error-swallowing branch. Use the role constant if one exists, or have the logout path reuse the user it already resolves. Keep the owner/role rule in one helper so it does not drift from how ownerFrom decides the owner.",
+    "axis": "standards",
+    "id": "R1-05"
+  },
+  {
+    "file": "internal/leboncoin/session.go",
+    "line": 98,
+    "category": "simplify",
+    "body": "Middle man: ValidSessionValue only forwards to validCookieValue. Export the original function (rename it) instead of keeping two names for one check.",
+    "axis": "standards",
+    "id": "R1-06"
+  },
+  {
+    "file": "internal/renewal/manager.go",
+    "line": 346,
+    "category": "nit",
+    "body": "`log.Print(strings.TrimSpace(\"... \" + state + \" \" + cause))` builds a string to trim a trailing space. Use log.Printf with a format, or log the cause only when it is non-empty.",
+    "axis": "standards",
+    "id": "R1-07"
+  },
+  {
+    "file": "internal/renewal/manager.go",
+    "line": 123,
+    "category": "simplify",
+    "body": "Duplicated code: the sentence \"or paste a session in Settings (for example one captured with the desktop helper)\" is repeated in five messages. Define it as a constant suffix and compose the messages from it.",
+    "axis": "standards",
+    "id": "R1-08"
+  },
+  {
+    "file": "internal/renewal/manager.go",
+    "line": 428,
+    "category": "readability",
+    "body": "`expired` returns cause \"\" to mean abandonment, and watch then turns \"\" back into stateCancelled. This overloads an empty string with a meaning. Return a small result (state, cause) so watch does not have to decode it.",
+    "axis": "standards",
+    "id": "R1-09"
+  },
+  {
+    "file": "internal/service/renewal.go",
+    "line": 8,
+    "category": "standard",
+    "body": "The service layer imports internal/amazon only for FindBrowser, and the CDP code was moved to internal/cdp. Check against project-skills/go-backend-architecture/SKILL.md that a feature package does not depend on the Amazon package. If it does, move FindBrowser next to internal/cdp.",
+    "axis": "standards",
+    "id": "R1-10"
+  }
+]
