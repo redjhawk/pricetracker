@@ -1,0 +1,9 @@
+[
+  {
+    "id": "R1-01",
+    "blocking": false,
+    "reason": "Wording preference in a status cell of the index; the row is correct and meets the issue, so nothing breaks if it stays.",
+    "followup": "note",
+    "todo": "**Problem:** the status cell of the login attempt limits row in `doc/FUNCTIONAL_SPECIFICATIONS.md` (around line 357) describes the edit itself (\"this row says that ... are implemented\") instead of the state.\n\n**Suggested work:** shorten it to a plain status, e.g. \"implemented (issue #266); FR-LOGIN-LIM-012–014 implemented (issue #284)\"."
+  }
+]
