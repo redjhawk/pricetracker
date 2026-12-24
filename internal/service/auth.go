@@ -307,10 +307,13 @@ func (s *Service) SessionUser(ctx context.Context, token string) (store.User, bo
 	return user, err == nil, err
 }
 
-// Logout ends the session of the token, if any.
+// Logout ends the session of the token, if any, and the user's session renewal.
 func (s *Service) Logout(ctx context.Context, token string) error {
 	if token == "" {
 		return nil
+	}
+	if user, found, err := s.SessionUser(ctx, token); err == nil && found && user.Role == "user" {
+		s.renewals.CancelOwner(user.ID)
 	}
 	return s.store.DeleteSession(ctx, tokenHash(token))
 }

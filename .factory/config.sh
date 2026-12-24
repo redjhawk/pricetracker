@@ -82,8 +82,10 @@ project_red_checks() {
 # Security scan before merging (FACTORY_SECURITY=0 skips it), with the Go toolchain go.mod names.
 GOVULNCHECK_VERSION=v1.1.4 GOSEC_VERSION=v2.22.10
 project_security_scan() {
-  go run "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION" ./... &&
-    go run "github.com/securego/gosec/v2/cmd/gosec@$GOSEC_VERSION" -quiet ./...
+  # pkg@version builds with the system Go, not the toolchain go.mod names: pin it.
+  local tc; tc=$(go env GOVERSION)
+  GOTOOLCHAIN=$tc go run "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION" ./... &&
+    GOTOOLCHAIN=$tc go run "github.com/securego/gosec/v2/cmd/gosec@$GOSEC_VERSION" -quiet ./...
 }
 
 # ---- verify stage: an agent drives the feature path on the running system ----

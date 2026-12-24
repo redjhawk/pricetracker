@@ -1,0 +1,5 @@
+[
+  {"id": "R2-01", "blocking": false, "reason": "Readability only: the tuple assignment behaves correctly; no bug or contract issue.", "followup": "note", "todo": "In `internal/renewal/chrome.go:271`, replace the tuple assignment `method, call[\"errorReason\"] = ...` with an explicit early-return branch for the blocked case, and rename the `call` map to avoid clashing with the `call` method."},
+  {"id": "R2-02", "blocking": false, "reason": "Design nit: the boolean flag is passed consistently by current callers; no incorrect behaviour shown.", "followup": "note", "todo": "In `internal/renewal/chrome.go:254`, drop the `inFrame` parameter of `requestPaused` and derive it as `session != p.session`, so the two arguments cannot disagree."},
+  {"id": "R2-03", "blocking": false, "reason": "Declaration placement only; no behavioural impact.", "followup": "note", "todo": "In `internal/renewal/chrome.go:163`, move the `autoAttach` declaration next to `documentPatterns` in the top var block."}
+]

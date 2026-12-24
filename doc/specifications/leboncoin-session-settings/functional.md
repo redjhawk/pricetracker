@@ -62,4 +62,5 @@ None. Q-SET-1 was resolved by the user on 2026-10-03: “Warn and reload” — 
 - [Session collection](../leboncoin-session-collection/functional.md), FR-LBC-COL-011 to FR-LBC-COL-020.
 - [Session capture](../leboncoin-session-capture/functional.md), FR-LBC-CAP-011 (printed string to paste here).
 - [File-based session removal](../leboncoin-session-file-removal/functional.md).
+- [Session renewal](../leboncoin-session-renewal/functional.md) (issue #419): the "Renew session" action shown next to the FR-LBC-SET-014/015 warnings.
 - Technical handoff target: `doc/specifications/leboncoin-session-settings/technical.md`.

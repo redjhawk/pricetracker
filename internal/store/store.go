@@ -1036,6 +1036,32 @@ func (s *Store) SaveLeboncoinSession(ctx context.Context, ownerID int64, value *
 	return session, nil
 }
 
+// ReplaceLeboncoinSession replaces the owner's session with value whatever its stored revision is
+// (a renewal gives the new value precedence, FR-LBC-REN-007). Same effect as an operator save:
+// revision + 1, expiry, revocation and last attempt cleared, updated_at = now.
+func (s *Store) ReplaceLeboncoinSession(ctx context.Context, ownerID int64, value string, now time.Time) (model.LeboncoinSession, error) {
+	if err := s.ensureSettings(ctx, ownerID); err != nil {
+		return model.LeboncoinSession{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return model.LeboncoinSession{}, err
+	}
+	defer tx.Rollback()
+	row, err := readLeboncoinSession(ctx, tx, ownerID)
+	if err != nil {
+		return model.LeboncoinSession{}, err
+	}
+	session, err := saveLeboncoinSessionTx(ctx, tx, ownerID, &value, row.revision, now)
+	if err != nil {
+		return model.LeboncoinSession{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return model.LeboncoinSession{}, err
+	}
+	return session, nil
+}
+
 // saveLeboncoinSessionTx applies the SaveLeboncoinSession rules inside tx.
 func saveLeboncoinSessionTx(ctx context.Context, tx *sql.Tx, ownerID int64, value *string, expectedRevision int64, now time.Time) (model.LeboncoinSession, error) {
 	row, err := readLeboncoinSession(ctx, tx, ownerID)
