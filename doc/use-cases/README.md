@@ -145,3 +145,5 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-AMZ-ITEM-AIR-009 — Get the first AI review of an Amazon item tracked before the upgrade](amazon-item-ai-review/UC-AMZ-ITEM-AIR-009-first-ai-review-of-amazon-item-tracked-before-upgrade.md)
 - [UC-AMZ-ITEM-AIR-010 — Read an Amazon review after the price changed](amazon-item-ai-review/UC-AMZ-ITEM-AIR-010-review-stays-after-price-change.md)
 - [UC-AMZ-ITEM-AIR-011 — Delete a reviewed Amazon item](amazon-item-ai-review/UC-AMZ-ITEM-AIR-011-delete-reviewed-amazon-item.md)
+- [UC-AMZ-ITEM-AIR-012 — Request an AI review from an out-of-date Amazon details page](amazon-item-ai-review/UC-AMZ-ITEM-AIR-012-refresh-ai-review-on-out-of-date-amazon-details-page.md)
+- [UC-AMZ-ITEM-AIR-013 — See the item's current state after a failed AI review request](amazon-item-ai-review/UC-AMZ-ITEM-AIR-013-details-reload-after-failed-ai-review-request.md)
