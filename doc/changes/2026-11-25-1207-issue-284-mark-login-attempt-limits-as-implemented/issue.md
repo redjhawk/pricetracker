@@ -10,3 +10,7 @@ From review comment R1-01 on #283 (`doc/todo/issue-266-r1-01.md`).
 
 ## Comments by trusted authors
 
+### redjhawk at 2026-11-25T21:46:30Z
+
+@claude Done: both steps are on `ai-dev/issue-284` (commit ea80152): `doc/FUNCTIONAL_SPECIFICATIONS.md` and `doc/specifications/login-attempt-limits/functional.md` now say `FR-LOGIN-LIM-012–014 implemented (issue #284`. Resume at implement.
+
