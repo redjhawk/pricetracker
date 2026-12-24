@@ -1,6 +1,6 @@
 # Functional specification: password hash cost and upgrade at login
 
-Status: specified (issue #269)
+Status: implemented (issue #269)
 Owner: functional specification agent
 User decision/reference: GitHub issue #269 ("Passwords: raise the PBKDF2 cost and upgrade stored hashes at login").
 

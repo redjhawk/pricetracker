@@ -134,9 +134,14 @@ func (s *Store) UserByUsername(ctx context.Context, username string) (User, erro
 }
 
 // UpgradePasswordHash replaces the user's password hash only while it is still oldHash; it
-// reports whether the row was updated. Not implemented yet (issue #269).
+// reports whether the row was updated. A single statement, so it is atomic.
 func (s *Store) UpgradePasswordHash(ctx context.Context, userID int64, oldHash, newHash string) (bool, error) {
-	return false, nil
+	result, err := s.db.ExecContext(ctx, "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?", newHash, userID, oldHash)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	return rows > 0, err
 }
 
 // ListUsers returns the regular users ordered by username.

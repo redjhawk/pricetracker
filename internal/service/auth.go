@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -31,9 +32,13 @@ const (
 	failureMemory = time.Hour
 )
 
-// passwordIterations is the PBKDF2 cost for new hashes (about 1 s on ARMv6); tests lower it.
-// Stored hashes carry their own count, so it can change without a migration.
-var passwordIterations = 100_000
+// currentPasswordIterations is the PBKDF2-SHA256 cost recommended by OWASP (about 6 s on ARMv6).
+const currentPasswordIterations = 600_000
+
+// passwordIterations is the current hash cost: new hashes use it, and a login with a lower-cost
+// stored hash replaces it. Tests lower it. Stored hashes carry their own count, so it can change
+// without a migration.
+var passwordIterations = currentPasswordIterations
 
 // hashSlot allows one PBKDF2 computation at a time, so password checks cannot saturate the CPU.
 var hashSlot = make(chan struct{}, 1)
@@ -68,8 +73,7 @@ func loginBusyError() error {
 // dummyPasswordHash is checked for unknown usernames, so they cost the same hash check and timing
 // does not reveal them. It is built without a computation; no password matches it in practice.
 func dummyPasswordHash() string {
-	encoding := base64.RawStdEncoding
-	return fmt.Sprintf("pbkdf2-sha256$%d$%s$%s", passwordIterations, encoding.EncodeToString(make([]byte, 16)), encoding.EncodeToString(make([]byte, 32)))
+	return formatPasswordHash(passwordIterations, make([]byte, 16), make([]byte, 32))
 }
 
 func pbkdf2Key(ctx context.Context, password string, salt []byte, iterations, length int) ([]byte, error) {
@@ -106,16 +110,29 @@ func ownerFrom(ctx context.Context) int64 {
 
 // HashPassword returns a salted PBKDF2-SHA256 hash in the stored text format.
 func HashPassword(ctx context.Context, password string) (string, error) {
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
+	salt, err := newSalt()
+	if err != nil {
 		return "", err
 	}
 	key, err := pbkdf2Key(ctx, password, salt, passwordIterations, 32)
 	if err != nil {
 		return "", err
 	}
+	return formatPasswordHash(passwordIterations, salt, key), nil
+}
+
+func newSalt() ([]byte, error) {
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		return nil, err
+	}
+	return salt, nil
+}
+
+// formatPasswordHash builds the stored text format of a PBKDF2-SHA256 hash.
+func formatPasswordHash(iterations int, salt, key []byte) string {
 	encoding := base64.RawStdEncoding
-	return fmt.Sprintf("pbkdf2-sha256$%d$%s$%s", passwordIterations, encoding.EncodeToString(salt), encoding.EncodeToString(key)), nil
+	return fmt.Sprintf("pbkdf2-sha256$%d$%s$%s", iterations, encoding.EncodeToString(salt), encoding.EncodeToString(key))
 }
 
 // acquireLoginCheck takes the password-check slot for a login. When maxWaitingLoginChecks logins
@@ -140,32 +157,44 @@ func acquireLoginCheck(ctx context.Context) error {
 }
 
 // parsePasswordHash reads the stored text format; ok is false for a malformed hash.
-// Not implemented yet (issue #269).
 func parsePasswordHash(stored string) (iterations int, salt, want []byte, ok bool) {
-	return 0, nil, nil, false
-}
-
-// checkPassword reports whether password matches the stored hash of a login and returns the
-// replacement hash of a lower-cost match (not implemented yet, issue #269); err is only a
-// cancelled wait or the busy refusal.
-func (s *Service) checkPassword(ctx context.Context, stored, password string) (bool, string, error) {
-	matches, err := s.checkPasswordMatch(ctx, stored, password)
-	return matches, "", err
-}
-
-func (s *Service) checkPasswordMatch(ctx context.Context, stored, password string) (bool, error) {
 	parts := strings.Split(stored, "$")
 	if len(parts) != 4 || parts[0] != "pbkdf2-sha256" {
-		return false, nil
+		return 0, nil, nil, false
 	}
 	iterations, err := strconv.Atoi(parts[1])
 	salt, saltErr := base64.RawStdEncoding.DecodeString(parts[2])
 	want, keyErr := base64.RawStdEncoding.DecodeString(parts[3])
 	if err != nil || saltErr != nil || keyErr != nil || iterations < 1 {
-		return false, nil
+		return 0, nil, nil, false
+	}
+	return iterations, salt, want, true
+}
+
+// newPasswordHash hashes password at the current cost without taking the password-check slot;
+// the caller already holds it.
+func newPasswordHash(password string) (string, error) {
+	salt, err := newSalt()
+	if err != nil {
+		return "", err
+	}
+	key, err := pbkdf2.Key(sha256.New, password, salt, passwordIterations, 32)
+	if err != nil {
+		return "", err
+	}
+	return formatPasswordHash(passwordIterations, salt, key), nil
+}
+
+// checkPassword reports whether password matches the stored hash of a login. After a match with
+// a lower cost than passwordIterations, it also returns a replacement hash at the current cost,
+// computed while still holding the slot. err is only a cancelled wait or the busy refusal.
+func (s *Service) checkPassword(ctx context.Context, stored, password string) (bool, string, error) {
+	iterations, salt, want, ok := parsePasswordHash(stored)
+	if !ok {
+		return false, "", nil
 	}
 	if err := acquireLoginCheck(ctx); err != nil {
-		return false, err
+		return false, "", err
 	}
 	defer func() { <-hashSlot }()
 	if s.beforePasswordCheck != nil {
@@ -173,9 +202,26 @@ func (s *Service) checkPasswordMatch(ctx context.Context, stored, password strin
 	}
 	got, err := pbkdf2.Key(sha256.New, password, salt, iterations, len(want))
 	if ctx.Err() != nil {
-		return false, ctx.Err()
+		return false, "", ctx.Err()
 	}
-	return err == nil && subtle.ConstantTimeCompare(got, want) == 1, nil
+	if err != nil || subtle.ConstantTimeCompare(got, want) != 1 {
+		return false, "", nil
+	}
+	if iterations >= passwordIterations {
+		return true, "", nil
+	}
+	if s.beforeHashUpgrade != nil {
+		s.beforeHashUpgrade(ctx)
+	}
+	upgraded, err := newPasswordHash(password)
+	if ctx.Err() != nil {
+		return false, "", ctx.Err()
+	}
+	if err != nil {
+		// A failed replacement is not a login failure: the login goes on without an upgrade.
+		return true, "", nil
+	}
+	return true, upgraded, nil
 }
 
 func randomText(bytes int) (string, error) {
@@ -258,7 +304,7 @@ func (s *Service) Login(ctx context.Context, client, username, password string) 
 	if err != nil {
 		stored = dummyPasswordHash()
 	}
-	matches, _, checkErr := s.checkPassword(ctx, stored, password)
+	matches, upgraded, checkErr := s.checkPassword(ctx, stored, password)
 	if checkErr != nil {
 		// Cancelled and busy logins are not counted.
 		return "", store.User{}, checkErr
@@ -284,7 +330,21 @@ func (s *Service) Login(ctx context.Context, client, username, password string) 
 	if err := s.store.RecordLogin(ctx, user.ID, now); err != nil {
 		return "", store.User{}, err
 	}
+	if upgraded != "" {
+		s.storeUpgradedHash(ctx, user, upgraded)
+	}
 	return token, user, nil
+}
+
+// storeUpgradedHash replaces the user's lower-cost hash only while it is still the one checked,
+// so a newer hash is never overwritten. A store error is logged and the login keeps its session.
+func (s *Service) storeUpgradedHash(ctx context.Context, user store.User, upgraded string) {
+	if s.beforeHashUpgradeStore != nil {
+		s.beforeHashUpgradeStore(ctx)
+	}
+	if _, err := s.store.UpgradePasswordHash(ctx, user.ID, user.PasswordHash, upgraded); err != nil {
+		log.Printf("upgrade password hash of user %d: %v", user.ID, err)
+	}
 }
 
 func (s *Service) recordLoginFailure(key loginKey, now time.Time) {
