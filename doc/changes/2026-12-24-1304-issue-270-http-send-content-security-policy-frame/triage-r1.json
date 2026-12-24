@@ -1,0 +1,4 @@
+[
+  {"id": "R1-01", "blocking": false, "reason": "Readability only; the long literal is correct and its exact value is pinned by the test.", "followup": "note", "todo": "Build the CSP in `internal/httpapi/server.go` (~line 300) from a slice of directives joined with `\"; \"`, keeping the test literal unchanged."},
+  {"id": "R1-02", "blocking": false, "reason": "The default-src fallback is unused because the policy always has script-src, but the test still proves its case against the served header.", "followup": "note", "todo": "In `internal/httpapi/http_security_headers_test.go` (~line 188) TC007, check script-src directly and drop the default-src fallback."}
+]
