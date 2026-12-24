@@ -125,9 +125,13 @@ func NewWithOptions(cfg config.Config, database *store.Store, options Options) *
 	if options.SchedulePause == nil {
 		options.SchedulePause = waitScheduledRequest
 	}
+	claudeClient := claude.NewClient()
+	if options.ClaudeURL != "" {
+		claudeClient = claude.NewClientWithURL(options.ClaudeURL)
+	}
 	workerContext, stopWorkers := context.WithCancel(context.Background())
 	s := &Service{
-		config: cfg, store: database, leboncoin: leboncoin.NewCollector(cfg.UserAgent), claude: claude.NewClient(),
+		config: cfg, store: database, leboncoin: leboncoin.NewCollector(cfg.UserAgent), claude: claudeClient,
 		collectors: map[string]collector{
 			"amazon": options.Amazon,
 		},
