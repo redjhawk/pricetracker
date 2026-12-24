@@ -89,6 +89,13 @@ func TestCustomerRating_TC001_ProductPagesInSupportedLanguages(t *testing.T) {
 		{"rating without a count", pricedPage(ratingBlock("4,5 sur 5 étoiles", "")), 45, absent, 4999},
 		{"count without a rating", pricedPage(ratingBlock("", "1 234 évaluations")), absent, 1234, 4999},
 		{"rating in the text only", pricedPage(`<span id="acrPopover"><span class="a-icon-alt">3,5 sur 5 étoiles</span></span>`), 35, absent, 4999},
+		{"rating in the nested text with no title", pricedPage(`<div id="averageCustomerReviews"><span id="acrPopover" class="reviewCountTextLinkedHistogram noUnderline">
+<span class="a-declarative"><a href="#customerReviews" class="a-popover-trigger a-declarative"><span class="a-size-base a-color-base">4,5</span>
+<i class="a-icon a-icon-star a-star-4-5"><span class="a-icon-alt">4,5 sur 5 étoiles</span></i></a></span>
+</span>
+<span class="a-letter-space"></span>
+<a id="acrCustomerReviewLink" class="a-link-normal" href="#customerReviews"><span id="acrCustomerReviewText" class="a-size-base">1 234 évaluations</span></a></div>
+<div class="a-carousel-card"><i class="a-icon a-icon-star-small a-star-small-3"><span class="a-icon-alt">3,0 sur 5 étoiles</span></i><span class="a-size-small">987 évaluations</span></div>`), 45, 1234, 4999},
 		{"malformed rating block", pricedPage(ratingBlock("sur 5 étoiles", "évaluations")), absent, absent, 4999},
 		{"no rating block", pricedPage(""), absent, absent, 4999},
 		{"rating of a recommended product only", pricedPage(`<div class="a-carousel-card"><i class="a-icon a-icon-star-small"><span class="a-icon-alt">3,0 sur 5 étoiles</span></i><span>987 évaluations</span></div>`), absent, absent, 4999},
