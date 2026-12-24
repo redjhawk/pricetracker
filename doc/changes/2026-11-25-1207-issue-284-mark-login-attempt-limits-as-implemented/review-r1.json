@@ -1,0 +1,10 @@
+[
+  {
+    "file": "doc/FUNCTIONAL_SPECIFICATIONS.md",
+    "line": 357,
+    "category": "readability",
+    "body": "The status cell is hard to read: \"maintenance: this row says that FR-LOGIN-LIM-001–011 are implemented; no behaviour change\" describes the edit itself, which is already in the git history. Other rows (e.g. the Purchase goal choice row) explain what the maintenance changed in the code. Suggested fix: shorten it to \"implemented (issue #266); FR-LOGIN-LIM-012–014 implemented (issue #284, maintenance: index status only)\".",
+    "axis": "standards",
+    "id": "R1-01"
+  }
+]
