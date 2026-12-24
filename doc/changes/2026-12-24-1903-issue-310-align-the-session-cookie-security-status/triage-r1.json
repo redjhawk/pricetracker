@@ -1,0 +1,15 @@
+[
+  {
+    "id": "R1-01",
+    "blocking": false,
+    "followup": "none",
+    "reason": "The delivered row in doc/FUNCTIONAL_SPECIFICATIONS.md:364 matches FR-COOKIE-010 and the functional.md Status line, which is what the requirement asks for. TC-001 is a manual check in a change-folder record, and technical.md:159 says FR-COOKIE-010 is the authority for the text. Wording in testcases.md records is a kind of finding this project already rejected as out of scope."
+  },
+  {
+    "id": "R1-02",
+    "blocking": false,
+    "followup": "note",
+    "reason": "This is a nit. The technical spec paragraph is correct and harmless, but it describes a change-folder record that is only read while the change is open.",
+    "todo": "**Problem:** `doc/specifications/session-cookie-security/technical.md:159` describes a wording gap in the change folder's `testcases.md`, which is a temporary record.\n\n**Suggested work:** Drop the 'Wording' paragraph the next time this spec is edited, so the long-lived spec does not mention change records."
+  }
+]
