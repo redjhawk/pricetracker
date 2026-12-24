@@ -1,9 +1,9 @@
 # Technical specification: HTTP server read and write timeouts
 
-Status: implemented (issue #411)
-Functional specification: [functional.md](functional.md) (FR-HTTP-TMO-001..013).
+Status: implemented (issue #411); wording of the request read limit aligned with the contract (issue #439, TS-HTTP-TMO-013)
+Functional specification: [functional.md](functional.md) (FR-HTTP-TMO-001..014).
 Use cases: `doc/use-cases/http-server-timeouts/` (UC-HTTP-TMO-001..007).
-Test cases: [testcases.md](../../changes/2026-12-24-1944-issue-411-http-server-add-read-and-write-timeouts/testcases.md) (TC-001..TC-018).
+Test cases: [testcases.md](../../changes/2026-12-24-1944-issue-411-http-server-add-read-and-write-timeouts/testcases.md) (TC-001..TC-018); issue #439: `doc/changes/2026-12-24-2310-issue-439-411-align-request-read-limit-wording-in/testcases.md` (its TC-001..TC-005, written below as TC-439-001..005 to tell them apart).
 Decision: [ADR 0002](../../adr/0002-no-response-beyond-the-write-limit.md).
 API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), "Conventions", bullet "Connection limits (issue #411)" (written in this stage). No endpoint, field or status of a route changes; the conventions gain the limits and the `431` refusal.
 
@@ -23,6 +23,7 @@ API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), "Conventions", bulle
 | TS-HTTP-TMO-010 | FR-HTTP-TMO-011 | `UC-HTTP-TMO-001` already scopes its postconditions to the main flow (done by the use-case stage; outside the paths of the code stages). The test only verifies it. | none |
 | TS-HTTP-TMO-011 | FR-HTTP-TMO-012 | This document describes the long tests as started from goroutines by `runConcurrently` (see "Tests"). | this file |
 | TS-HTTP-TMO-012 | FR-HTTP-TMO-013 | TC-005 of the change and the TC-005 row below name no client receive-buffer setting; they explain the loopback buffers. Already so in `testcases.md`. | `testcases.md`, this file |
+| TS-HTTP-TMO-013 | FR-HTTP-TMO-014 | Documentation only, no behaviour change. The request read limit is worded the same in four places: 15 s counted from the moment the request headers were received (the body has 15 s after the headers, a whole request about 20 s with the 5 s header limit). `doc/GLOSSARY.md` (entry "Request read limit"), the "Terms" bullet of `functional.md` and step 3 of UC-HTTP-TMO-001 already carry this wording (written by the specification and use-case stages; GLOSSARY and the use case are outside the paths of the code stages). `API_SPECIFICATION.md` already states it and stays as it is. In this file, the comment of the `requestReadLimit` constant in the snippet below no longer says "whole request, headers and body". Four Go checks of the documents are added (see "Tests for issue #439"). | `doc/GLOSSARY.md`, `doc/specifications/http-server-timeouts/functional.md`, `doc/use-cases/http-server-timeouts/UC-HTTP-TMO-001-slow-client-request-is-dropped.md` (all done), this file, `internal/httpapi/http_server_docs_test.go` or a new `internal/httpapi/read_limit_wording_docs_test.go` |
 
 ## Backend
 
@@ -30,7 +31,7 @@ API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), "Conventions", bulle
 
 ```go
 const (
-	requestReadLimit    = 15 * time.Second // whole request, headers and body
+	requestReadLimit    = 15 * time.Second // request headers, then the body again from the received headers
 	responseWriteLimit  = 60 * time.Second // from the received request headers
 	requestHeaderLimit  = 5 * time.Second  // as before
 	idleLimit           = 60 * time.Second // as before
@@ -115,6 +116,18 @@ The long timing cases (15 s to 65 s) are many; `TestHTTPServerLimits_Live` start
 
 Red gate: TC-001 to TC-014 and TC-018 refer to `NewHTTPServer`, `maxHeaderBytes` and `Options.ClaudeURL`, which do not exist on `master`, so the package does not compile and the gate is red until the implementation. TC-014 to TC-018 check documents already written by the specification stages and this stage (they would pass on their own); the tests stage proves them by fault injection (remove the sentence, restore the old text) and records it in `no-tests.md`. No Playwright test.
 
+### Tests for issue #439
+
+The change is wording only; the server code does not change. The test cases of the change name a Node script test, but `scripts/` is outside the paths the code stages may edit, so the checks are Go tests in package `httpapi`, in the same style as TC-014 to TC-018 above (they reuse `readDoc`, `section` and `tableRow` and read the documents with relative paths such as `../../doc/GLOSSARY.md`). The tests go in a new file `internal/httpapi/read_limit_wording_docs_test.go`. Reading the old text of the glossary entry, the "Terms" bullet and step 3 makes each of them fail, so they are real tests of the documents; the tests stage proves them by fault injection (restore "counted from the start of the request") and records it in `no-tests.md`. No manual step for the TDD red gate is needed: the documents are already reworded, the tests only lock the wording.
+
+| Test case (issue #439) | Test file and notes |
+| --- | --- |
+| TC-439-001 | `internal/httpapi/read_limit_wording_docs_test.go`, `TestReadLimitWording_TC001_GlossaryEntry`: takes the line of `doc/GLOSSARY.md` starting `- **Request read limit**`; asserts there is exactly one, it holds "15 s" and "counted from the moment the request headers were received", the "5 s header time limit" and does not hold "counted from the start of the request". |
+| TC-439-002 | Same file, `..._TC002_FunctionalTerm`: takes the "Request read limit" bullet under "Terms" of `functional.md` (not the FR-HTTP-TMO-014 row, which quotes the old phrase); asserts the same phrases as TC-439-001. |
+| TC-439-003 | Same file, `..._TC003_UseCaseStep3`: reads `doc/use-cases/http-server-timeouts/UC-HTTP-TMO-001-*.md`, takes the line starting `3.`; asserts it holds "15 s" and "counted from the moment the request headers were received" and not "counted from the start of the request". |
+| TC-439-004 | Same file, `..._TC004_NoWholeRequestBound`: for the three texts above, lower-cased, asserts none matches `15 s[^.;]*whole request` or `whole request[^.;]*(bounded|limited)[^.;]*15 s` (the allowed sentence says "about 20 s"); and that the `API_SPECIFICATION.md` line with the request read limit holds "15 s" and "20 s" (the contract the wording follows). |
+| TC-439-005 | No new test: the existing `testSlowBodyIsDropped` of `TestHTTPServerLimits_Live` in `internal/httpapi/http_server_limits_test.go` (TC-001 above) runs unchanged and keeps the behaviour the wording describes. |
+
 ## Files to change
 
 - `internal/httpapi/http_server.go` (new): constants, `NewHTTPServer`, `abortSlowBodies`, `lateBody`.
@@ -124,6 +137,7 @@ Red gate: TC-001 to TC-014 and TC-018 refer to `NewHTTPServer`, `maxHeaderBytes`
 - `API_SPECIFICATION.md`: done in this stage.
 - Tests stage: `internal/httpapi/http_server_limits_test.go` (new), `internal/httpapi/http_server_docs_test.go` (new).
 - Development stage, after the gates pass: status lines of `functional.md` and this file.
+- Issue #439: tests stage adds `internal/httpapi/read_limit_wording_docs_test.go` (new). The documents (`doc/GLOSSARY.md`, `functional.md`, UC-HTTP-TMO-001) are already reworded; no production code, `API_SPECIFICATION.md` or other file changes.
 - Not changed: `src/`, `web/`, `internal/store`, schema, `playwright.config.ts`, `vite.config.ts`, `package.json`, CI, `deploy/`.
 
 ## Refactoring
@@ -140,4 +154,4 @@ None beyond moving the `http.Server` construction from `main.go` into `NewHTTPSe
 
 ## Manual follow-ups
 
-None required. The change touches no CI, script, dependency, `playwright.config.ts` or `vite.config.ts`. Optional for the owner: check that the reverse proxy's upstream read and send timeouts are at least 60 s so it does not cut Settings saves of 20 s earlier (nothing in this repository configures it).
+None required. Issue #439: no schema, migration, data or interface change (documentation wording and Go document checks only); not affected tiers: frontend (`src/`, `web/`, e2e), store, API routes. The change touches no CI, script, dependency, `playwright.config.ts` or `vite.config.ts`. Optional for the owner: check that the reverse proxy's upstream read and send timeouts are at least 60 s so it does not cut Settings saves of 20 s earlier (nothing in this repository configures it).
