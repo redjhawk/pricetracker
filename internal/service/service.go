@@ -64,10 +64,6 @@ type Service struct {
 	renewals      *renewal.Manager // LeBoncoin session renewals (issue #419)
 	// beforePasswordCheck is a test hook called while a login holds the password-check slot.
 	beforePasswordCheck func(context.Context)
-	// beforeHashUpgrade is a test hook called while a login holds the slot, before the replacement hash.
-	beforeHashUpgrade func(context.Context)
-	// beforeHashUpgradeStore is a test hook called after the slot is released, before the hash upgrade is stored.
-	beforeHashUpgradeStore func(context.Context)
 }
 
 // amazonCheckTimeout bounds one Amazon check: browser start, page and resources, reading pause and
@@ -93,10 +89,6 @@ type Options struct {
 	AmazonBrowserOrigin string
 	// BeforePasswordCheck is for tests only: called while a login holds the password-check slot.
 	BeforePasswordCheck func(context.Context)
-	// BeforeHashUpgrade is for tests only: called while a login holds the slot, before the replacement hash.
-	BeforeHashUpgrade func(context.Context)
-	// BeforeHashUpgradeStore is for tests only: called before a login stores the upgraded hash.
-	BeforeHashUpgradeStore func(context.Context)
 	// RenewalDriver starts the server browsers of LeBoncoin session renewals; nil = Chromium.
 	RenewalDriver renewal.Driver
 	// RenewalOrigin is for tests only: ChromeDriver.Origin of the default renewal driver.
@@ -132,7 +124,6 @@ func NewWithOptions(cfg config.Config, database *store.Store, options Options) *
 		inFlight: make(map[string]time.Time), reviewing: make(map[string]bool), reviewAgain: make(map[string]bool), workerContext: workerContext, stopWorkers: stopWorkers,
 		refreshSlots: make(chan struct{}, 2), loginFailures: make(map[loginKey]loginFailures), now: options.Now, random: options.Random,
 		schedulePause: options.SchedulePause, amazonGate: newAmazonGate(database, options.Now), beforePasswordCheck: options.BeforePasswordCheck,
-		beforeHashUpgrade: options.BeforeHashUpgrade, beforeHashUpgradeStore: options.BeforeHashUpgradeStore,
 	}
 	s.renewals = s.newRenewalManager(options)
 	s.scheduleUnscheduledAmazonItems()

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"pricefollower.local/config"
+	"pricefollower.local/internal/model"
 	"pricefollower.local/internal/service"
 	"pricefollower.local/internal/store"
 )
@@ -188,7 +189,29 @@ func TestPasswordHashCost_TC005_LoginUpgradesALowerCostHash(t *testing.T) {
 	old := costLegacyHash(t, legacyBobPassword, 100_000)
 	costSetHash(t, costRawDatabase(t, server.config.DataDirectory), "bob", old)
 	firstSession := login(t, server, "bob", legacyBobPassword)
-	itemsBefore := request(t, server, http.MethodGet, "/api/v1/items", "", firstSession).Body.String()
+	added := request(t, server, http.MethodPost, "/api/v1/items", `{"url":"https://www.amazon.fr/dp/B000000269"}`, firstSession)
+	var bobItem model.Item
+	if added.Code != http.StatusCreated || json.Unmarshal(added.Body.Bytes(), &bobItem) != nil || bobItem.ID == "" {
+		t.Fatalf("add bob's item: %d %s", added.Code, added.Body.String())
+	}
+	itemIDs := func(t *testing.T) []string {
+		t.Helper()
+		recorder := request(t, server, http.MethodGet, "/api/v1/items", "", firstSession)
+		var list struct {
+			Items []model.Item `json:"items"`
+		}
+		if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &list) != nil {
+			t.Fatalf("items with the earlier session: %d %s", recorder.Code, recorder.Body.String())
+		}
+		ids := []string{}
+		for _, item := range list.Items {
+			ids = append(ids, item.ID)
+		}
+		return ids
+	}
+	if ids := itemIDs(t); len(ids) != 1 || ids[0] != bobItem.ID {
+		t.Fatalf("bob's items before the login under test %v, want [%s]", ids, bobItem.ID)
+	}
 	settingsBefore := request(t, server, http.MethodGet, settingsPath, "", firstSession).Body.String()
 	// The first login above already upgraded; reseed the legacy hash for the login under test.
 	costSetHash(t, costRawDatabase(t, server.config.DataDirectory), "bob", old)
@@ -221,8 +244,8 @@ func TestPasswordHashCost_TC005_LoginUpgradesALowerCostHash(t *testing.T) {
 		}
 	})
 	t.Run("existing session, items and settings kept", func(t *testing.T) {
-		if items := request(t, server, http.MethodGet, "/api/v1/items", "", firstSession); items.Code != http.StatusOK || items.Body.String() != itemsBefore {
-			t.Fatalf("items with the earlier session: %d %s, want 200 %s", items.Code, items.Body.String(), itemsBefore)
+		if ids := itemIDs(t); len(ids) != 1 || ids[0] != bobItem.ID {
+			t.Fatalf("bob's items after the upgrading login %v, want [%s]", ids, bobItem.ID)
 		}
 		if settings := request(t, server, http.MethodGet, settingsPath, "", firstSession); settings.Body.String() != settingsBefore {
 			t.Fatalf("settings %s, want %s", settings.Body.String(), settingsBefore)
