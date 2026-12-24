@@ -1,0 +1,10 @@
+[
+  {
+    "file": "API_SPECIFICATION.md",
+    "line": 22,
+    "category": "spec",
+    "body": "R1-02 is only partly fixed. Triage R1-02 said: \"the contract and glossary must say the body is bounded 15 s after the headers (whole request about 20 s)\". The contract (line 22), technical.md TS-HTTP-TMO-001 and the requestReadLimit comment now say this. doc/GLOSSARY.md:9 was not changed and still defines the term as \"15 s, the time within which the server must receive a whole request, headers and body, or drop it\". doc/specifications/http-server-timeouts/functional.md:19 and UC-HTTP-TMO-001 step 3 also still say \"counted from the start of the request\". So the glossary term now contradicts the contract that uses it. The behaviour still meets FR-HTTP-TMO-001's acceptance window (closed between 15 s and 20 s), so only the documentation is wrong. Suggested fix: change the glossary entry to \"15 s from the received request headers within which the body must be completely received (a whole request is bounded by about 20 s with the 5 s request header limit)\". doc/GLOSSARY.md and doc/use-cases are outside the code stages' editable paths, so route this to the stage that owns them, or record it as a follow-up.",
+    "axis": "spec",
+    "id": "R2-01"
+  }
+]
