@@ -1,6 +1,6 @@
 # Functional specification: Amazon item AI review and purchase goal
 
-Status: specified (issue #305)
+Status: specified (issue #305); FR-AMZ-ITEM-AIR-035–036 implemented (issue #371)
 Owner: functional specification agent
 User decision/reference: GitHub issue #305 "Purchase goal and AI review is also available on Amazon items" (2026-11-24) and the answers of redjhawk (2026-11-24, 2026-11-25), recorded below as D-1–D-8.
 
@@ -80,12 +80,22 @@ Definition: an Amazon item **has no current price** when no price has been recor
 | FR-AMZ-ITEM-AIR-033 | The Amazon item has no current price (see Definition) and is not stopped. | No AI review can be requested (D-8): the **Refresh AI review** button is not shown and the section informs the user: "No current price: an AI review needs a current Amazon price." The latest review and its history stay visible. This applies with or without a Claude token. When a later check records a price, the button is shown again; no review starts automatically (FR-AMZ-ITEM-AIR-022). | An item whose latest check is "price not found" shows the message and no button; after a check records a price, the button is shown and the shown review is unchanged. |
 | FR-AMZ-ITEM-AIR-034 | A review is requested (including a request not made from the button) for an item that is stopped or has no current price. | It is refused with the matching message of FR-AMZ-ITEM-AIR-032 or FR-AMZ-ITEM-AIR-033; no review is started or stored, and no review failure is recorded. | A review request for a stopped item is refused with the stopped message and the review history is unchanged. |
 
+### Out-of-date details page after a refused request (issue #371)
+
+The details page shows the item as it was when the page loaded. Meanwhile, a scheduled check can stop the item or leave it without a current price, so **Refresh AI review** is still shown, and clicking it is refused (FR-AMZ-ITEM-AIR-034).
+
+| ID | Trigger / precondition | Required behavior | Observable acceptance criteria |
+| --- | --- | --- | --- |
+| FR-AMZ-ITEM-AIR-035 | On an Amazon details page loaded while the item could be reviewed, the operator clicks **Refresh AI review**. Since the page loaded, the item has become stopped or has lost its current price, and the request is refused. | The page shows the refusal message as for any request that could not start, and reloads the item's details without the operator navigating away. When the item is stopped, the section then shows the FR-AMZ-ITEM-AIR-032 message. When it has no current price, the section shows the FR-AMZ-ITEM-AIR-033 message. In both cases **Refresh AI review** is no longer shown. The latest review and its history stay visible, and no review is pending. | Given a details page showing **Refresh AI review** for an item stopped after the page loaded: after a click, without leaving the page, the button is gone, the stopped message is shown, the earlier review is still shown and no progress indicator remains. The same holds with the no-current-price message for an item whose latest check became "price not found". |
+| FR-AMZ-ITEM-AIR-036 | A **Refresh AI review** request fails or is refused, for any reason, on the details page of an Amazon or LeBoncoin item. | The page shows the error of the failed request as before, and also reloads the item's details. The details page then shows the item's current state: AI review section, price, status and buttons. If that reload fails, the page keeps what it showed before and still shows the request's error, with no further error. | Given a LeBoncoin details page loaded while a Claude token was saved, and the token removed since then: after a click on **Refresh AI review**, the "Configure a Claude token in Settings" message is shown and the button is disabled, without leaving the page. When the request and then the reload both fail, the page keeps its earlier content and shows the request's error. |
+
 ## States and corner cases
 
 - No review yet; pending; completed; failed with or without a previous review; no token; several reviews in history; review made at a price different from the current one (FR-AMZ-ITEM-AIR-023).
 - No second-hand offer sold by Amazon, or no customer rating: the review is made without them (FR-AMZ-ITEM-AIR-021).
 - Latest check failed (retrieval error) after an earlier price: the item keeps its current price and can be reviewed from the data of its latest successful checks.
 - Stopped (FR-AMZ-ITEM-AIR-032) or without a current price (FR-AMZ-ITEM-AIR-033): no button, an explanatory message, reviews still visible. When both apply, only the stopped message is shown.
+- Details page out of date when **Refresh AI review** is clicked: the refused request reloads the details, which then show the current state (FR-AMZ-ITEM-AIR-035, FR-AMZ-ITEM-AIR-036).
 - Token replaced or removed during a running review: that review finishes or fails with the token it started with.
 - Save of a goal fails: the stored goal is unchanged.
 
@@ -99,6 +109,7 @@ Once this subject is implemented:
 - FR-AMZ-SRCH-DEL-005: Amazon items are reviewed again as specified here; reviews deleted by issue #111 are not restored.
 - FR-CLT-SET-013 is superseded by FR-CLT-SET-014 (help text mentions Amazon and LeBoncoin reviews).
 - FR-AMZ-HCHK-002: Amazon checks also record the customer rating and number of ratings (FR-AMZ-ITEM-AIR-030); price, second-hand offer and failure results are unchanged.
+- FR-AMZ-ITEM-AIR-019, FR-LBC-AIR-*: on LeBoncoin details pages too, a failed or refused **Refresh AI review** request reloads the item's details (FR-AMZ-ITEM-AIR-036, issue #371). Nothing else about LeBoncoin reviews changes.
 
 ## Open questions
 

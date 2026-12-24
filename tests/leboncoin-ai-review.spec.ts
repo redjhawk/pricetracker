@@ -161,11 +161,16 @@ type AmazonApi = {
   onReviewPost?: (id: string) => void;
   onRefreshPost?: (id: string) => void;
   onDetailsGet?: (id: string) => void;
+  detailsGets: string[];
+  // reviewReply, when set, answers the review POST instead of 202 (issue #371).
+  reviewReply?: { status: number; json: unknown };
+  // failDetails makes the item GET abort (issue #371).
+  failDetails?: boolean;
 };
 
 // mockAmazonApi serves the given item details (aiReview included) and records the requests.
 async function mockAmazonApi(context: BrowserContext, details: Record<string, AmazonDetails>) {
-  const api: AmazonApi = { addPosts: [], reviewPosts: [], goalPuts: [], refreshPosts: [], failGoalSave: false };
+  const api: AmazonApi = { addPosts: [], reviewPosts: [], goalPuts: [], refreshPosts: [], failGoalSave: false, detailsGets: [] };
   const listed = (item: AmazonDetails) => {
     const { aiReview: _aiReview, ...rest } = item;
     return rest;
@@ -189,12 +194,15 @@ async function mockAmazonApi(context: BrowserContext, details: Record<string, Am
     if (!match || !item) return route.abort();
     const action = match[2] ?? "";
     if (method === "GET" && action === "") {
+      api.detailsGets.push(item.id);
+      if (api.failDetails) return route.abort();
       api.onDetailsGet?.(item.id);
       return route.fulfill({ json: item });
     }
     if (method === "POST" && action === "/ai-review") {
       api.reviewPosts.push(item.id);
       api.onReviewPost?.(item.id);
+      if (api.reviewReply) return route.fulfill(api.reviewReply);
       return route.fulfill({ status: 202, json: { requestedAt: amazonTimestamp, alreadyRunning: false } });
     }
     if (method === "POST" && action === "/refresh") {
@@ -488,6 +496,140 @@ test("TC-026 the no-current-price message also applies to a never-priced and an 
     await expect(section.getByText(stoppedMessage)).toHaveCount(0);
     await expect(refreshReviewButton(page)).toHaveCount(0);
   }
+});
+
+// Reload the item details after a refused AI review request (issue #371): TC-001 to TC-005.
+const refusal = (status: number, code: string, message: string) => ({ status, json: { error: { code, message } } });
+const stoppedRefusal = refusal(409, "AI_REVIEW_ITEM_STOPPED", "Amazon checks are stopped for this item.");
+const noPriceRefusal = refusal(409, "AI_REVIEW_NO_CURRENT_PRICE", "This item has no current Amazon price.");
+const tokenRefusal = refusal(409, "CLAUDE_TOKEN_MISSING", "No Claude token is configured.");
+const serverFailure = refusal(500, "INTERNAL_ERROR", "The server could not complete the request.");
+const requestErrorTitle = "Could not start the AI review";
+
+test("issue #371 TC-001 a stopped Amazon item refused after the page loaded: error, reload, no button, stopped message", async ({ page, context }) => {
+  const earlier = amazonReview(1, 12999, "2026-11-04T08:00:00Z");
+  const item: AmazonDetails = { ...amazonItem, aiReview: reviewed([earlier]) };
+  const api = await mockAmazonApi(context, { [item.id]: item });
+  api.reviewReply = stoppedRefusal;
+  api.onReviewPost = () => Object.assign(item, {
+    status: "retrieval_error", amazonStoppedAt: "2026-11-06T07:26:00Z",
+    aiReview: reviewed([earlier], { unavailableReason: "stopped" }),
+  });
+  await page.goto(`/items/${item.id}`);
+  const section = aiReviewSection(page);
+  await expect(refreshReviewButton(page)).toBeEnabled();
+  const loadGets = api.detailsGets.length;
+  await refreshReviewButton(page).click();
+  await expect(section.getByText(requestErrorTitle)).toBeVisible();
+  await expect(section.getByText("Amazon checks are stopped for this item.")).toBeVisible();
+  await expect.poll(() => api.detailsGets.length).toBeGreaterThan(loadGets);
+  await expect(refreshReviewButton(page)).toHaveCount(0);
+  await expect(section.getByText(stoppedMessage)).toBeVisible();
+  await expect(section.getByText(/Reviewed on 04 Nov 2026, 08:00 UTC · Based on price 129,99\s€/)).toBeVisible();
+  await expect(section.getByText("AI review in progress…")).toHaveCount(0);
+  expect(api.reviewPosts).toEqual([item.id]);
+});
+
+test("issue #371 TC-002 an Amazon item without a current price refused after the page loaded: no button, no-price message", async ({ page, context }) => {
+  const earlier = amazonReview(1, 12999, "2026-11-04T08:00:00Z");
+  const item: AmazonDetails = { ...amazonItem, aiReview: reviewed([earlier]) };
+  const api = await mockAmazonApi(context, { [item.id]: item });
+  api.reviewReply = noPriceRefusal;
+  api.onReviewPost = () => Object.assign(item, {
+    status: "retrieval_error",
+    lastAttempt: { result: "price_not_found", timestamp: "2026-11-06T08:00:00Z", message: "Amazon did not show a detectable euro price." },
+    aiReview: reviewed([earlier], { unavailableReason: "no_current_price" }),
+  });
+  await page.goto(`/items/${item.id}`);
+  const section = aiReviewSection(page);
+  await refreshReviewButton(page).click();
+  await expect(section.getByText(requestErrorTitle)).toBeVisible();
+  await expect(section.getByText(noPriceMessage)).toBeVisible();
+  await expect(section.getByText(stoppedMessage)).toHaveCount(0);
+  await expect(refreshReviewButton(page)).toHaveCount(0);
+  await expect(section.getByText(/Reviewed on 04 Nov 2026, 08:00 UTC · Based on price 129,99\s€/)).toBeVisible();
+  await expect(section.getByText("AI review in progress…")).toHaveCount(0);
+});
+
+test("issue #371 TC-003 a LeBoncoin item whose Claude token was removed: error, token message, button disabled", async ({ page, context }) => {
+  const latest = review(1, 15000, timestamp);
+  const item: AmazonDetails = { ...baseItem, aiReview: { tokenConfigured: true, running: false, lastAttempt: latest, latest, history: [latest], unavailableReason: null } };
+  const api = await mockAmazonApi(context, { [item.id]: item });
+  api.reviewReply = tokenRefusal;
+  api.onReviewPost = () => {
+    item.aiReview = { ...item.aiReview!, tokenConfigured: false };
+  };
+  await page.goto(`/items/${item.id}`);
+  const section = aiReviewSection(page);
+  await expect(refreshReviewButton(page)).toBeEnabled();
+  await refreshReviewButton(page).click();
+  await expect(section.getByText(requestErrorTitle)).toBeVisible();
+  await expect(section.getByText("Configure a Claude token in Settings")).toBeVisible();
+  await expect(refreshReviewButton(page)).toBeDisabled();
+  await expect(page).toHaveURL(new RegExp(`/items/${item.id}$`));
+  await expect(page.getByRole("textbox", { name: "Purchase goal" })).toBeVisible();
+  await expect(section.getByText("Condition: Not assessable").first()).toBeVisible();
+  await expect(section.getByText("Suggested offer", { exact: true })).toBeVisible();
+  await expect(section.getByText(/Overall recommendation|Amazon checks are stopped|No current price/)).toHaveCount(0);
+});
+
+test("issue #371 TC-004 the request and the reload both fail: earlier content and exactly the request's error", async ({ page, context }) => {
+  const earlier = amazonReview(1, 12999, "2026-11-04T08:00:00Z");
+  const item: AmazonDetails = { ...amazonItem, aiReview: reviewed([earlier]) };
+  const api = await mockAmazonApi(context, { [item.id]: item });
+  api.reviewReply = serverFailure;
+  api.onReviewPost = () => {
+    api.failDetails = true;
+  };
+  await page.goto(`/items/${item.id}`);
+  const section = aiReviewSection(page);
+  await expect(refreshReviewButton(page)).toBeEnabled();
+  const loadGets = api.detailsGets.length;
+  await refreshReviewButton(page).click();
+  await expect(section.getByText(requestErrorTitle)).toBeVisible();
+  await expect.poll(() => api.detailsGets.length).toBeGreaterThan(loadGets);
+  await expect(page.getByText(requestErrorTitle)).toHaveCount(1);
+  await expect(page.getByText("The server could not complete the request.")).toHaveCount(1);
+  await expect(page.getByText(/could not be reached|Could not load/i)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Synthetic headphones" })).toBeVisible();
+  await expect(page.locator(".summary-price").first()).toHaveText(/129,99\s€/);
+  await expect(section.getByText(/Reviewed on 04 Nov 2026, 08:00 UTC · Based on price 129,99\s€/)).toBeVisible();
+  await expect(refreshReviewButton(page)).toBeEnabled();
+});
+
+test("issue #371 TC-005 a transient failure keeps the button; the next click starts the review as before", async ({ page, context }) => {
+  const earlier = amazonReview(1, 12999, "2026-11-04T08:00:00Z", olderAmazonContent);
+  const newer = amazonReview(2, 12999, "2026-11-06T10:00:00Z");
+  const item: AmazonDetails = { ...amazonItem, aiReview: reviewed([earlier]) };
+  const api = await mockAmazonApi(context, { [item.id]: item });
+  api.reviewReply = serverFailure;
+  await page.goto(`/items/${item.id}`);
+  const section = aiReviewSection(page);
+  const button = refreshReviewButton(page);
+  await button.click();
+  await expect(section.getByText(requestErrorTitle)).toBeVisible();
+  await expect(button).toBeVisible();
+  await expect(button).toBeEnabled();
+
+  let runningAnswers = 0;
+  api.reviewReply = undefined;
+  api.onReviewPost = () => {
+    item.aiReview = { ...item.aiReview!, running: true, lastAttempt: pendingAmazonAttempt };
+    runningAnswers = 2;
+  };
+  api.onDetailsGet = () => {
+    if (!item.aiReview?.running) return;
+    if (runningAnswers > 0) {
+      runningAnswers -= 1;
+      return;
+    }
+    item.aiReview = reviewed([newer, earlier]);
+  };
+  await button.click();
+  await expect(section.locator('[aria-live="polite"]')).toContainText("AI review in progress…");
+  await expect(section.getByText(/Reviewed on 06 Nov 2026, 10:00 UTC · Based on price 129,99\s€/)).toBeVisible({ timeout: 15_000 });
+  await expect(section.getByText(requestErrorTitle)).toHaveCount(0);
+  expect(api.reviewPosts).toEqual([item.id, item.id]);
 });
 
 test.describe("phone width", () => {

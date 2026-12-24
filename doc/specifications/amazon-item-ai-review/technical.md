@@ -1,7 +1,7 @@
 # Technical specification: Amazon item AI review and purchase goal
 
-Status: ready (issue #305)
-Functional specification: [functional.md](functional.md), FR-AMZ-ITEM-AIR-001–034 (specified, decisions D-1–D-8); amended rows FR-PURCHASE-GOAL-001, -008, FR-LBC-AIR-004, FR-AMZ-SRCH-DEL-005, FR-CLT-SET-014, FR-AMZ-HCHK-002
+Status: ready (issue #305); reload after a failed review request added (issue #371, see the last section)
+Functional specification: [functional.md](functional.md), FR-AMZ-ITEM-AIR-001–036 (specified, decisions D-1–D-8); amended rows FR-PURCHASE-GOAL-001, -008, FR-LBC-AIR-004, FR-AMZ-SRCH-DEL-005, FR-CLT-SET-014, FR-AMZ-HCHK-002
 Test cases: [testcases.md](../../changes/2026-11-24-0836-issue-305-purchase-goal-and-ai-review-is-also-avai/testcases.md), TC-001–029
 API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), section "Amazon item AI review and purchase goal (issue #305)"
 Companions: [LeBoncoin AI review technical](../leboncoin-ai-review/technical.md) (reused review machinery), [LeBoncoin purchase goal technical](../leboncoin-purchase-goal/technical.md), [Amazon request stop technical](../amazon-request-stop/technical.md) (gate and stop unchanged), [Claude token settings technical](../claude-token-settings/technical.md)
@@ -26,6 +26,7 @@ Companions: [LeBoncoin AI review technical](../leboncoin-ai-review/technical.md)
 | TS-AMZ-ITEM-AIR-012 | AIR-010–017, AIR-020, AIR-023, AIR-032, AIR-033 | New Carbon section `AmazonAiReview` on Amazon details | `src/components/AmazonAiReview.tsx` (new), `src/components/ItemDetail.tsx`, `src/types.ts` |
 | TS-AMZ-ITEM-AIR-013 | AIR-001, AIR-002, AIR-006, FR-PURCHASE-GOAL-001, -008 | Goal field rendered for Amazon details; add-form helper no longer says "LeBoncoin only" | `src/components/ItemDetail.tsx`, `src/components/AddItemModal.tsx` |
 | TS-AMZ-ITEM-AIR-014 | FR-CLT-SET-014 | Claude token help text mentions Amazon and LeBoncoin reviews | `src/components/SettingsModal.tsx` |
+| TS-AMZ-ITEM-AIR-015 | AIR-035, AIR-036, AIR-019 | `handleAiReviewRefresh` also reloads the item's details when `requestAiReview` fails, silencing a reload failure; the details then render the current `unavailableReason` / `tokenConfigured` (issue #371) | `src/App.tsx` |
 
 ## Frontend
 
@@ -223,5 +224,83 @@ No dependency, configuration, CI, script or deployment change; no manual follow-
 - The product title comes from Amazon and is delimited as untrusted data.
 
 ## Unresolved questions
+
+None.
+
+## Reload after a failed AI review request (issue #371, TS-AMZ-ITEM-AIR-015)
+
+Functional rows: FR-AMZ-ITEM-AIR-035, FR-AMZ-ITEM-AIR-036 (both platforms; FR-AMZ-ITEM-AIR-019 keeps everything else about LeBoncoin unchanged). Test cases: [testcases.md](../../changes/2026-12-24-1120-issue-371-reload-the-item-details-after-a-refused/testcases.md), TC-001–005 (numbered within issue #371; they are distinct from the #305 cases above).
+
+### Tiers
+
+- Frontend: changes (`src/App.tsx` only).
+- Backend, API, database: **not affected**. The refusals `409 AI_REVIEW_ITEM_STOPPED`, `409 AI_REVIEW_NO_CURRENT_PRICE` and `409 CLAUDE_TOKEN_MISSING`, and `GET /api/v1/items/{id}` with `aiReview.unavailableReason` / `tokenConfigured`, already exist. `API_SPECIFICATION.md` stays as is (no contract change). No migration, no data at risk.
+- Single component, no cross-component contract file.
+
+### Design
+
+`handleAiReviewRefresh(id)` in `src/App.tsx` (currently reloads only after success):
+
+```ts
+try {
+  await requestAiReview(id);
+  setDetailItem(await getItem(id));
+} catch (error) {
+  setAiReviewError(errorMessage(error));
+  // The details may be out of date (item stopped, price lost, token removed): show the current state.
+  try {
+    setDetailItem(await getItem(id));
+  } catch {
+    // keep what the page showed; the request's error stays the only error (FR-AMZ-ITEM-AIR-036)
+  }
+} finally {
+  setAiReviewRequesting(false);
+}
+```
+
+- Order: the request's error is set first, then the reload runs; `aiReviewRequesting` stays `true` during the reload (the `finally` runs after it), so the button cannot be clicked twice and no second request starts. The guard `if (aiReviewRequesting) return` is unchanged.
+- Success path (`requestAiReview` then `getItem`): a `getItem` failure after a successful request still lands in the same `catch`, which would try one more reload; acceptable (same silenced behaviour, still shows the one error as today). No separate handling.
+- Stale response: `setDetailItem` here has the same race as the existing success path (user navigated to another item meanwhile). Keep parity with the success path and the sibling `handleRefreshItem`; do not add new guards (out of scope). If the code already guards `detailItem` by route when it renders, that continues to apply.
+- Rendering needs no change. `AmazonAiReview` hides the button and shows the notice from `unavailableReason` (AIR-032, -033, stopped wins); `AiReview` (LeBoncoin) and `AmazonAiReview` disable the button and show "Configure a Claude token in Settings" from `tokenConfigured`. The earlier `requestError` ("Could not start the AI review" + message) comes from `aiReviewError` and is kept, because it is neither cleared by the reload nor by `setDetailItem`.
+- Reload failure: swallowed, never calls `setAiReviewError` or `setListError`, so there is no second notification (TC-004).
+- Concurrency: one request in flight per page (`aiReviewRequesting`); the reload is a plain GET. Detail polling (`aiReview.running`, pending price check) is unaffected; a reloaded `running: true` state keeps polling as before.
+- Compatibility: no persisted or API change; behaviour changes only after a failed request.
+
+### Refactoring
+
+None. The duplicated "reload after request" try/catch is not extracted (two lines, one call site).
+
+### Test files per test case
+
+All e2e, Playwright with a mocked API (no backend), in `tests/leboncoin-ai-review.spec.ts`, titled `issue #371 TC-001` … `TC-005` (new spec files would need a `playwright.config.ts` `testMatch` change, which only the owner makes). Its `mockAmazonApi` records the item GETs (`detailsGets`), lets a test choose the review POST reply (`reviewReply`) and make the item GET fail (`failDetails`); each test changes the item from `onReviewPost` so the next GET returns the new state.
+
+| Test case | Test file | Notes |
+| --- | --- | --- |
+| TC-001 | `tests/leboncoin-ai-review.spec.ts` | POST `409 AI_REVIEW_ITEM_STOPPED`; next GET `unavailableReason: "stopped"`; asserts the error, a second GET, no button, stopped message, earlier review text, no `InlineLoading` |
+| TC-002 | `tests/leboncoin-ai-review.spec.ts` | POST `409 AI_REVIEW_NO_CURRENT_PRICE`; next GET `"no_current_price"`; asserts no stopped message |
+| TC-003 | `tests/leboncoin-ai-review.spec.ts` | LeBoncoin item; POST `409 CLAUDE_TOKEN_MISSING`; next GET `tokenConfigured: false`; button disabled, token message shown |
+| TC-004 | `tests/leboncoin-ai-review.spec.ts` | POST fails (500) and next GET fails (`route.abort()`); content unchanged, button present, exactly one error notification |
+| TC-005 | `tests/leboncoin-ai-review.spec.ts` | transient POST failure, GET same state; second click succeeds (202) and the pending then completed review shows |
+
+### Files to change
+
+- `src/App.tsx` (implementation).
+- `tests/leboncoin-ai-review.spec.ts` (tests stage).
+- `doc/specifications/amazon-item-ai-review/technical.md` (this section).
+
+### Manual steps for the owner
+
+None. No CI, script, dependency, `playwright.config.ts` or `vite.config.ts` change; the cases live in an existing spec file already picked up by the Playwright configuration.
+
+### TDD note
+
+The behaviour is new (the reload after a failure does not exist on the base branch), so TC-001–004 fail before the change in `src/App.tsx` and the red gate applies normally. TC-005 describes behaviour already on the base branch (it guards the unchanged success path and retry), so it can pass before the change; the tests stage proves it by fault injection and records that in `no-tests.md`.
+
+### Risks
+
+- A reload after every failure adds one GET per failed request: negligible.
+- A failed request whose item no longer exists (404 on the POST): the reload fails too and is silenced; the page keeps its content and shows the request's error as before.
+
+### Unresolved questions
 
 None.
