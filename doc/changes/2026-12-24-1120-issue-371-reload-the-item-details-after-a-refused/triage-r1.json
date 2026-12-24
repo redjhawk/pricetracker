@@ -1,0 +1,5 @@
+[
+  {"id": "R1-01", "blocking": false, "reason": "Two one-line reload calls in src/App.tsx; duplication is minor and behaviour is correct.", "followup": "note", "todo": "Consider a shared `reloadDetails(id)` helper in `src/App.tsx` (~line 285) used by both the success and refusal paths."},
+  {"id": "R1-02", "blocking": false, "reason": "Naming style only; the issue prefix disambiguates the change's TC IDs from the file's existing ones, so no collision affects what the tests prove.", "followup": "note", "todo": "Align test title naming in `tests/leboncoin-ai-review.spec.ts` (~line 501), e.g. a dedicated describe block for issue #371 cases."},
+  {"id": "R1-03", "blocking": false, "reason": "The visible outcome is asserted as well; in TC-004 a failed reload has no distinct UI state, so the request count is a reasonable way to wait. The tests still prove their cases.", "followup": "note", "todo": "In `tests/leboncoin-ai-review.spec.ts` (~line 530), prefer waiting on observable UI state over `api.detailsGets` counts where one exists."}
+]
