@@ -21,6 +21,7 @@ import (
 	"pricefollower.local/internal/claude"
 	"pricefollower.local/internal/leboncoin"
 	"pricefollower.local/internal/model"
+	"pricefollower.local/internal/renewal"
 	"pricefollower.local/internal/store"
 )
 
@@ -59,7 +60,8 @@ type Service struct {
 	now           func() time.Time           // replaced by tests
 	random        func(n int64) int64        // draws the Amazon check times
 	schedulePause func(context.Context) bool
-	amazonGate    *amazonGate // every Amazon request goes through it
+	amazonGate    *amazonGate      // every Amazon request goes through it
+	renewals      *renewal.Manager // LeBoncoin session renewals (issue #419)
 	// beforePasswordCheck is a test hook called while a login holds the password-check slot.
 	beforePasswordCheck func(context.Context)
 }
@@ -87,6 +89,12 @@ type Options struct {
 	AmazonBrowserOrigin string
 	// BeforePasswordCheck is for tests only: called while a login holds the password-check slot.
 	BeforePasswordCheck func(context.Context)
+	// RenewalDriver starts the server browsers of LeBoncoin session renewals; nil = Chromium.
+	RenewalDriver renewal.Driver
+	// RenewalOrigin is for tests only: ChromeDriver.Origin of the default renewal driver.
+	RenewalOrigin string
+	// RenewalTiming shortens the renewal durations (tests); zero values keep the defaults.
+	RenewalTiming renewal.Timing
 }
 
 // browserNoSandboxVariable set to "true" starts the browser without its sandbox (containers, root).
@@ -117,6 +125,7 @@ func NewWithOptions(cfg config.Config, database *store.Store, options Options) *
 		refreshSlots: make(chan struct{}, 2), loginFailures: make(map[loginKey]loginFailures), now: options.Now, random: options.Random,
 		schedulePause: options.SchedulePause, amazonGate: newAmazonGate(database, options.Now), beforePasswordCheck: options.BeforePasswordCheck,
 	}
+	s.renewals = s.newRenewalManager(options)
 	s.scheduleUnscheduledAmazonItems()
 	return s
 }
@@ -154,7 +163,9 @@ func (s *Service) scheduleUnscheduledAmazonItems() {
 	}
 }
 
+// Close ends every server browser of a renewal and waits for the background work.
 func (s *Service) Close() {
+	s.renewals.Close()
 	s.stopWorkers()
 	s.workers.Wait()
 }

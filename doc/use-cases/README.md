@@ -43,6 +43,7 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-APP-MENU-001 — Close the header menu with Escape right after opening it](app-header-menu/UC-APP-MENU-001-close-menu-with-escape-right-after-opening.md)
 - [UC-APP-MENU-002 — Open Settings with ArrowDown right after opening the header menu](app-header-menu/UC-APP-MENU-002-open-settings-with-arrowdown-right-after-opening.md)
 - [UC-APP-MENU-003 — Focus the last menu entry with ArrowUp right after opening the header menu](app-header-menu/UC-APP-MENU-003-focus-last-entry-with-arrowup-right-after-opening.md)
+- [UC-APP-MENU-004 — Close Settings with one Escape and return focus to the header menu control](app-header-menu/UC-APP-MENU-004-close-settings-with-one-escape-and-return-focus-to-menu-control.md)
 
 ## Application information
 
@@ -76,6 +77,23 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-SECRET-005 — Change the LeBoncoin session after it changed since Settings opened](settings-secret-masking/UC-SECRET-005-change-session-after-it-changed-since-opening.md)
 - [UC-SECRET-006 — Follow the operator guide to renew or remove the session](settings-secret-masking/UC-SECRET-006-follow-operator-guide-for-settings-secrets.md)
 - [UC-SECRET-007 — Save with a long whitespace-only input](settings-secret-masking/UC-SECRET-007-save-with-long-whitespace-only-input.md)
+
+## LeBoncoin session renewal
+
+- [UC-LBC-REN-001 — Renew a rejected session with the server browser](leboncoin-session-renewal/UC-LBC-REN-001-renew-rejected-session-with-server-browser.md)
+- [UC-LBC-REN-002 — Renew the session when LeBoncoin shows no verification](leboncoin-session-renewal/UC-LBC-REN-002-renew-session-without-verification.md)
+- [UC-LBC-REN-003 — No renewal is offered while the session works](leboncoin-session-renewal/UC-LBC-REN-003-no-renewal-offered-when-session-works.md)
+- [UC-LBC-REN-004 — Cancel a renewal](leboncoin-session-renewal/UC-LBC-REN-004-cancel-renewal.md)
+- [UC-LBC-REN-005 — A renewal reaches its time limit](leboncoin-session-renewal/UC-LBC-REN-005-renewal-time-limit-reached.md)
+- [UC-LBC-REN-006 — A renewal fails](leboncoin-session-renewal/UC-LBC-REN-006-renewal-fails.md)
+- [UC-LBC-REN-007 — Start a renewal from another tab or device](leboncoin-session-renewal/UC-LBC-REN-007-renewal-started-elsewhere.md)
+- [UC-LBC-REN-008 — Renew one's own session in protected mode](leboncoin-session-renewal/UC-LBC-REN-008-renew-own-session-in-protected-mode.md)
+- [UC-LBC-REN-009 — Leave the page during a renewal](leboncoin-session-renewal/UC-LBC-REN-009-leave-page-during-renewal.md)
+- [UC-LBC-REN-010 — LeBoncoin shows a block page without a verification](leboncoin-session-renewal/UC-LBC-REN-010-block-page-without-verification.md)
+- [UC-LBC-REN-011 — Renew the session on a phone or with keyboard and assistive technology](leboncoin-session-renewal/UC-LBC-REN-011-renew-session-on-phone-or-with-keyboard.md)
+- [UC-LBC-REN-012 — Paste a session instead of renewing](leboncoin-session-renewal/UC-LBC-REN-012-paste-session-instead-of-renewing.md)
+- [UC-LBC-REN-013 — Follow the operator guide to renew the session](leboncoin-session-renewal/UC-LBC-REN-013-follow-operator-guide-to-renew-session.md)
+- [UC-LBC-REN-014 — Save in a Settings modal opened before a renewal](leboncoin-session-renewal/UC-LBC-REN-014-renew-session-while-settings-open-elsewhere.md)
 
 ## Price collection
 

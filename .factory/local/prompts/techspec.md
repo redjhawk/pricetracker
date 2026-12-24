@@ -1,0 +1,2 @@
+- Changes the agents cannot make (CI, `scripts/`, `deploy/` infrastructure, dependencies, `playwright.config.ts`, `vite.config.ts`) go in the technical specification as a manual step for the owner, and no test depends on them.
+- A change that only adds or edits tests for behaviour already on the base branch needs no manual step for the TDD red gate: the tests stage proves the tests by fault injection and records it in `no-tests.md`. Say so in the technical specification.

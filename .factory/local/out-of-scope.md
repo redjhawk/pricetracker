@@ -1,0 +1,3 @@
+- Wording, dates, commit hashes or stale file references in the records of a change folder (`doc/changes/<change>/`: `no-tests.md`, `implementation.md`, `testcases.md` notes) that do not change what a test proves. These records are read only while the change is open.
+- Traceability lines (issue numbers, TC IDs) in code comments that repeat what the technical specification already maps.
+- Commands the factory's runner could not execute (for example `go test -race` without a C compiler) when the gates and the pull request's checks passed: a gap in CI is an issue about CI, not a finding on this change.

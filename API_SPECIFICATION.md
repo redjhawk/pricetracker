@@ -324,6 +324,127 @@ GET /api/v1/settings/leboncoin-session
 
 No item endpoint, field, status or result value changes. For LeBoncoin items checked with a saved session, `lastAttempt.message` (free text) may read “LeBoncoin rejected the saved session. Capture a new session and save it in Settings.” or “The saved LeBoncoin session has expired or was revoked. Save a new session in Settings.” or “The LeBoncoin session could not be read. The check will be retried at the next scheduled time.” with `result: "request_error"`. The session value never appears in item responses or messages.
 
+## LeBoncoin session renewal (issue #419)
+
+**Status: defined by the technical specification agent for issue #419** (AGENTS.md: agents decide API contracts). Additive: no existing endpoint, field or status changes. Technical source: [session renewal](doc/specifications/leboncoin-session-renewal/technical.md).
+
+A renewal runs a browser on the server (the server browser), shows it to the operator as a stream of JPEG frames, relays the operator's input, and saves the `datadome` cookie as the operator's session when LeBoncoin gives a usable one. All endpoints follow the access rules of the settings endpoints (open mode: anyone; protected mode: the logged-in user; the administrator gets `403 FORBIDDEN`), answer with `Cache-Control: no-store`, and are scoped to the settings owner: a renewal is visible to the owner who started it only, and any other owner gets `404 RENEWAL_NOT_FOUND` for its `id`. The cookie value never appears in any request or response.
+
+### Renewal object
+
+```json
+{
+  "renewal": {
+    "id": "5f0c1a7e9b3d4c2e8a6b1d0f3c7e9a42",
+    "state": "running",
+    "cause": null,
+    "message": null,
+    "remainingSeconds": 540,
+    "frame": 12,
+    "viewport": { "width": 360, "height": 600 }
+  }
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | 32 lowercase hexadecimal characters; names the renewal in the paths below. |
+| `state` | `starting` \| `running` \| `renewed` \| `cancelled` \| `failed` | `starting`: the server browser is starting and loading LeBoncoin. `running`: LeBoncoin is displayed and input is accepted. `renewed`: the session was saved (final). `cancelled`: ended by `DELETE` or by logout (final). `failed`: see `cause` (final). |
+| `cause` | string or `null` | Non-null only with `state: "failed"`: `browser_start` (the server browser could not start), `unreachable` (LeBoncoin could not be reached), `browser_lost` (the server browser stopped unexpectedly or the connection with it was lost), `time_limit`, `save_failed` (the session could not be saved), `started_elsewhere` (another renewal of the same owner was started). |
+| `message` | string or `null` | Non-null only with `state: "failed"`: one sentence naming the cause and the next action, to display as is. Fixed texts, listed below; never contains a value from the browser or the session. |
+| `remainingSeconds` | integer ≥ 0 | Seconds before the time limit while `starting` or `running`; `0` otherwise. The limit is 600 seconds from the start. |
+| `frame` | integer ≥ 0 | Number of the latest frame; `0` while there is none. Increases with each new frame. |
+| `viewport` | `{width, height}` integers | Size in CSS pixels of the server browser's page: the coordinate space of the frames and of the mouse input. |
+
+Messages by `cause`:
+
+| `cause` | `message` |
+| --- | --- |
+| `browser_start` | The server could not start a browser for the renewal. Try again later, or paste a session in Settings (for example one captured with the desktop helper). |
+| `unreachable` | LeBoncoin could not be reached from the server. Try again later, or paste a session in Settings (for example one captured with the desktop helper). |
+| `browser_lost` | The server browser stopped unexpectedly. Try again, or paste a session in Settings (for example one captured with the desktop helper). |
+| `time_limit` | The time limit of 10 minutes was reached before LeBoncoin gave a session. Start a renewal again, or paste a session in Settings (for example one captured with the desktop helper). |
+| `save_failed` | The session could not be saved. Try again, or paste a session in Settings (for example one captured with the desktop helper). |
+| `started_elsewhere` | A renewal was started elsewhere, for example in another tab or on another device. This one ended and saved nothing. |
+
+### Start a renewal
+
+```text
+POST /api/v1/settings/leboncoin-session/renewals
+Content-Type: application/json
+
+{"viewport": {"width": 360, "height": 600}}
+```
+
+The body is optional (an empty body or `{}` uses 1024 × 700); fields other than `viewport` are ignored (a Claude token or a session value sent here is never read or saved). `viewport.width` is an integer 320–1280 and `viewport.height` an integer 360–1000.
+
+- `202 Accepted` with the renewal object (`state: "starting"`, `remainingSeconds: 600`, `frame: 0`). The server browser is being started; poll the renewal until `running`. A renewal that the same owner has running is ended (`failed`, `started_elsewhere`) and a new one starts.
+- `400 INVALID_REQUEST` "Request must be empty or contain a valid viewport (width 320–1280, height 360–1000)." (not JSON, wrong types or out of range); `400 INVALID_JSON` as for other endpoints; `413 REQUEST_TOO_LARGE` over 1024 bytes.
+- `409 RENEWAL_NOT_OFFERED` "A renewal is only offered when the saved LeBoncoin session was rejected, failed, expired or was revoked." when the owner's session has `status` `none`, or `active` without a `lastAttempt` of outcome `rejected` or `failed` (the condition of the Settings warning, FR-LBC-REN-001). The check happens at the start only.
+- `405 METHOD_NOT_ALLOWED` with `Allow: POST` for any other method on this path.
+- `500 INTERNAL_ERROR`.
+
+Starting saves nothing and never changes the Claude token or the stored session.
+
+### Get a renewal (status and heartbeat)
+
+```text
+GET /api/v1/settings/leboncoin-session/renewals/{id}
+```
+
+`200 OK` with the renewal object. The client polls it about every 500 ms while the view is shown; each poll tells the server the view is alive. A renewal whose view neither polls nor sends input for 30 seconds is ended as `cancelled`. A finished renewal (`renewed`, `cancelled`, `failed`) stays readable until the owner starts another renewal or 10 minutes after it ended. `404 RENEWAL_NOT_FOUND` "The renewal was not found." for an unknown, expired or foreign `id`. `405` with `Allow: GET, DELETE`.
+
+### Get the latest frame
+
+```text
+GET /api/v1/settings/leboncoin-session/renewals/{id}/frame
+```
+
+`200 OK` with `Content-Type: image/jpeg`: the latest frame of the server browser, `viewport.width` × `viewport.height` pixels at most. A request counts as a heartbeat. `409 RENEWAL_NOT_RUNNING` "The renewal has no frame." while `frame` is `0` or after the renewal ended; `404 RENEWAL_NOT_FOUND`. `405` with `Allow: GET`. The client displays the frame in an `img` whose URL carries the frame number (`…/frame?n=12`; the query is ignored by the server).
+
+### Send input
+
+```text
+POST /api/v1/settings/leboncoin-session/renewals/{id}/input
+Content-Type: application/json
+
+{"events": [
+  {"type": "mouse", "action": "down", "x": 120, "y": 340},
+  {"type": "mouse", "action": "move", "x": 180, "y": 340},
+  {"type": "mouse", "action": "up", "x": 180, "y": 340},
+  {"type": "mouse", "action": "wheel", "x": 180, "y": 340, "deltaX": 0, "deltaY": 300},
+  {"type": "key", "key": "Enter"},
+  {"type": "text", "text": "hello"}
+]}
+```
+
+The events are applied in order to the server browser's page; the server never adds, removes or reorders events and never acts on the page itself.
+
+| Event | Fields | Rules |
+| --- | --- | --- |
+| mouse | `type: "mouse"`; `action`: `down` (left button pressed), `up` (left button released), `move` (pointer moved; with the button held it is a drag), `wheel`; `x`, `y`: integers; `deltaX`, `deltaY`: integers, `wheel` only (required there, otherwise absent) | `0 ≤ x ≤ viewport.width`, `0 ≤ y ≤ viewport.height`; `-2000 ≤ delta ≤ 2000`. A click is `down` then `up` at the same position. |
+| key | `type: "key"`, `key`: one of `Enter`, `Backspace`, `Delete`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `Home`, `End`, `PageUp`, `PageDown` | Pressed and released once. `Tab` and `Escape` are not forwarded and are rejected. |
+| text | `type: "text"`, `text`: string | 1–256 characters, no control characters; inserted as typed text. |
+
+- `204 No Content`: all events applied.
+- `400 INVALID_INPUT` "The input events are not valid." when the body is not JSON, `events` is missing, empty or has more than 64 events, or an event breaks a rule above; nothing is applied.
+- `404 RENEWAL_NOT_FOUND`.
+- `409 RENEWAL_NOT_RUNNING` "The renewal is not running." while `starting` and after it ended (input before the page is ready is rejected and not queued).
+- `413 REQUEST_TOO_LARGE` over 16 384 bytes.
+- `405` with `Allow: POST`.
+
+### Cancel a renewal
+
+```text
+DELETE /api/v1/settings/leboncoin-session/renewals/{id}
+```
+
+`204 No Content`. Ends the server browser, saves nothing and leaves the stored session, its hint and its warning unchanged; the renewal becomes `cancelled`. Idempotent: on a renewal that already ended it changes nothing (a `renewed` or `failed` renewal keeps its state) and still answers `204`. `404 RENEWAL_NOT_FOUND` for an unknown or foreign `id`. Logging out also ends the user's renewal as `cancelled`. The page sends this request when it is left (`fetch` with `keepalive`).
+
+### Effect on existing endpoints
+
+A renewal that succeeds replaces the owner's stored session exactly like a saved replacement (`revision` incremented, `status: "active"`, `expiresAt: null`, `revokedAt: null`, `lastAttempt: null`; the next `GET /api/v1/settings/leboncoin-session` shows the new `hint`), whatever the stored revision was when the renewal started; a Settings request that carries the earlier `revision` then gets `409 SESSION_CHANGED` as for any other change. It starts no price check and does not touch the Claude token. No other endpoint changes.
+
 ## Claude token settings and AI reviews (2026-10-04)
 
 **Status: defined by the technical specification agent on 2026-10-04** for change [leboncoin-ai-review](doc/changes/2026-10-04-0710-issue-4-leboncoin-ai-review/index.md) (no user confirmation required, AGENTS.md). Technical sources: [Claude token settings](doc/specifications/claude-token-settings/technical.md), [LeBoncoin AI review](doc/specifications/leboncoin-ai-review/technical.md). Additive: all earlier contracts above are unchanged. Responses carry the existing `Cache-Control: no-store`.

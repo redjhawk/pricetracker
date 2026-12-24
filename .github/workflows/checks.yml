@@ -1,0 +1,54 @@
+# Checks of every pull request into master, without secrets: the agent factory waits for them before merging, and
+# pull requests written by hand get the same checks. The race detector needs cgo, which the factory's own gate
+# does not run, so it is a job of its own here.
+# Actions are pinned to commit SHAs; the comment names the release.
+name: checks
+on:
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version-file: go.mod}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          [ -z "$unformatted" ] || { echo "gofmt -l reports:"; echo "$unformatted"; exit 1; }
+      - run: go vet ./...
+      - run: go test ./...
+      - run: node --test scripts/*.test.mjs
+      - run: npm run build
+      - run: npx playwright test
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version-file: go.mod}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+      # The Amazon browser tests start Chromium; the Playwright build serves them on a clean runner.
+      - run: npx playwright install --with-deps chromium
+      - name: go test -race
+        env:
+          CGO_ENABLED: 1
+        run: go test -race -count=1 ./...

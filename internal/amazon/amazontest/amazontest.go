@@ -29,8 +29,19 @@ func Browser(t testing.TB) string {
 		return path
 	}
 	for _, name := range []string{"chromium", "chromium-browser", "google-chrome-stable", "google-chrome"} {
-		if path, err := exec.LookPath(name); err == nil {
+		// A launcher script (Google Chrome's /usr/bin wrapper) needs coreutils on PATH, which the tests that
+		// restrict PATH take away: the binary it starts is used instead.
+		path, err := exec.LookPath(name)
+		if err != nil {
+			continue
+		}
+		if !isScript(path) {
 			return path
+		}
+		if real := "/opt/google/chrome/chrome"; strings.HasPrefix(name, "google-chrome") && !isScript(real) {
+			if info, err := os.Stat(real); err == nil && !info.IsDir() {
+				return real
+			}
 		}
 	}
 	var roots []string
@@ -55,6 +66,18 @@ func Browser(t testing.TB) string {
 	}
 	t.Skip("no Chromium found; install Chromium or set PRICEFOLLOWER_BROWSER_PATH to run the Amazon browser tests")
 	return ""
+}
+
+// isScript reports whether the file starts with "#!".
+func isScript(path string) bool {
+	f, err := os.Open(path) // #nosec G304 -- a browser found on PATH, in tests only
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, 2)
+	n, _ := f.Read(head)
+	return n == 2 && string(head) == "#!"
 }
 
 // Fixture returns the content of internal/amazon/testdata/<name>.
