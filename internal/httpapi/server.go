@@ -294,9 +294,19 @@ func serverError(w http.ResponseWriter, err error) {
 	writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "The server could not complete the request.")
 }
 
+// contentSecurityPolicy is sent on every response (API_SPECIFICATION.md, "Security headers").
+// Its img-src hosts are the thumbnail hosts the collectors accept (ADR 0001); its font-src host is the
+// IBM font CDN named by the Carbon styles.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' https://1.www.s81c.com; img-src 'self' https://img.leboncoin.fr https://m.media-amazon.com https://images-eu.ssl-images-amazon.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
+// securityHeaders sets the security headers on every response before any handler writes it.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Content-Type-Options", "nosniff")
+		header := w.Header()
+		header.Set("Content-Security-Policy", contentSecurityPolicy)
+		header.Set("X-Frame-Options", "DENY")
+		header.Set("Referrer-Policy", "no-referrer")
+		header.Set("X-Content-Type-Options", "nosniff")
 		next.ServeHTTP(w, r)
 	})
 }

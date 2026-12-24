@@ -68,6 +68,15 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-API-REQ-003 — Call the API from a script or tool](api-request-checks/UC-API-REQ-003-call-the-api-from-a-script.md)
 - [UC-API-REQ-004 — A page of another site submits the login](api-request-checks/UC-API-REQ-004-another-site-submits-the-login.md)
 
+## HTTP security headers
+
+- [UC-HTTP-SEC-001 — A page of another site tries to show the application in a frame](http-security-headers/UC-HTTP-SEC-001-another-site-tries-to-frame-the-application.md)
+- [UC-HTTP-SEC-002 — Use the application's pages with the content security policy](http-security-headers/UC-HTTP-SEC-002-use-the-application-pages-with-the-policy.md)
+- [UC-HTTP-SEC-003 — See item thumbnails from the accepted image hosts](http-security-headers/UC-HTTP-SEC-003-see-item-thumbnails-from-accepted-image-hosts.md)
+- [UC-HTTP-SEC-004 — Review an item whose stored thumbnail is on another host](http-security-headers/UC-HTTP-SEC-004-item-with-thumbnail-on-another-host.md)
+- [UC-HTTP-SEC-005 — Renew the LeBoncoin session with the content security policy in place](http-security-headers/UC-HTTP-SEC-005-renew-session-with-the-policy.md)
+- [UC-HTTP-SEC-006 — Check the security headers of a response](http-security-headers/UC-HTTP-SEC-006-check-the-security-headers-of-a-response.md)
+
 ## Masked secrets in Settings
 
 - [UC-SECRET-001 — See which secrets are saved in Settings](settings-secret-masking/UC-SECRET-001-see-which-secrets-are-saved.md)
