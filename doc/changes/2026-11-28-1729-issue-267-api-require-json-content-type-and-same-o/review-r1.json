@@ -1,0 +1,26 @@
+[
+  {
+    "file": "tests/item-refresh.spec.ts",
+    "line": 182,
+    "category": "readability",
+    "body": "The #267 request-check e2e tests (a ~100-line protected-mode API mock plus two tests) are appended to item-refresh.spec.ts, a file about refreshing items. This is divergent change: unrelated concerns share one file. Move them to their own spec, for example tests/api-request-checks.spec.ts, and share the fixtures through a helper.",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "tests/item-refresh.spec.ts",
+    "line": 183,
+    "category": "nit",
+    "body": "appOrigin hardcodes \"http://127.0.0.1:4173\". If the Playwright baseURL or port changes, the Origin assertions fail or turn vacuous. Derive it from the Playwright config or baseURL.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "tests/item-refresh.spec.ts",
+    "line": 303,
+    "category": "test",
+    "body": "TC-014 checks many things in one long test: the exact order of every non-GET request, bodies, content types, Origin and unexpected calls. It is coupled to the mock's route list and the order of UI actions, so any unrelated UI change breaks it. Split it into per-action checks, or assert only on content type and Origin for each state-changing request.",
+    "axis": "standards",
+    "id": "R1-03"
+  }
+]
