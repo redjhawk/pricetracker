@@ -91,6 +91,8 @@ type Options struct {
 	SchedulePause func(context.Context) bool // nil = 5–60 s pause between scheduled checks; false = cancelled
 	// AmazonBrowserOrigin is for tests only: BrowserOptions.Origin of the default browser collector.
 	AmazonBrowserOrigin string
+	// ClaudeURL is for tests only: replaces the Claude API URL; empty = the real one.
+	ClaudeURL string
 	// BeforePasswordCheck is for tests only: called while a login holds the password-check slot.
 	BeforePasswordCheck func(context.Context)
 	// BeforeHashUpgrade is for tests only: called while a login holds the slot, before the replacement hash.
@@ -123,9 +125,13 @@ func NewWithOptions(cfg config.Config, database *store.Store, options Options) *
 	if options.SchedulePause == nil {
 		options.SchedulePause = waitScheduledRequest
 	}
+	claudeClient := claude.NewClient()
+	if options.ClaudeURL != "" {
+		claudeClient = claude.NewClientWithURL(options.ClaudeURL)
+	}
 	workerContext, stopWorkers := context.WithCancel(context.Background())
 	s := &Service{
-		config: cfg, store: database, leboncoin: leboncoin.NewCollector(cfg.UserAgent), claude: claude.NewClient(),
+		config: cfg, store: database, leboncoin: leboncoin.NewCollector(cfg.UserAgent), claude: claudeClient,
 		collectors: map[string]collector{
 			"amazon": options.Amazon,
 		},
