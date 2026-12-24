@@ -19,3 +19,7 @@ When the saved LeBoncoin session (the `datadome` cookie) stops working, the oper
 
 ## Comments by trusted authors
 
+### redjhawk at 2026-12-24T09:41:38Z
+
+Updated ai-dev/issue-419 from master: the conflict with #414 (Escape handler in SettingsModal and the tests appended to leboncoin-session-settings.spec.ts) is resolved by keeping both sides; Escape still closes Settings, which cancels the renewal as TS-LBC-REN-009 says. The Settings and header menu Playwright tests pass (86). Resume the merge.
+
