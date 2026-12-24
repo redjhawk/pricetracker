@@ -304,14 +304,14 @@ No field, status code, message or behaviour changes; the contract stays compatib
 
 ### Tests (issue #289)
 
-Go tests live in a new file in the existing package, using the helpers of `internal/httpapi/secret_masking_test.go` (`newSettingsServer`, `withSecretNet`, `storeSecrets`, `storedSecrets`, `loadSettings`, `putSettings`, `settingsBody`, `sessionPart`, `tokenPart`, `assertError`, `assertStoredSession`, `assertStoredToken`, `assertHint`, `assertUntouchedSave`, `fake.verifications()`). Names start with `TestLimitScope_TC00n_`, so they do not collide with the #265 and #286 numbers. No Playwright test: the behaviour is a server rule and the frontend is not affected.
+Go tests live in a new file in the existing package, using the helpers of `internal/httpapi/secret_masking_test.go` (`newSettingsServer`, `withSecretNet`, `storeSecrets`, `storedSecrets`, `loadSettings`, `putSettings`, `settingsBody`, `sessionPart`, `tokenPart`, `assertError`, `assertStoredSession`, `assertStoredToken`, `assertHint`, `assertUntouchedSave`, `fake.verifications()`). Names start with `TestLimitWording_TC00n_`, so they do not collide with the #265 and #286 numbers. No Playwright test: the behaviour is a server rule and the frontend is not affected.
 
 | Test case | Test file(s) |
 | --- | --- |
-| TC-001 | `internal/httpapi/limit_scope_test.go` (new): `sessionPart` of 4100 spaces + a valid session value + 4100 spaces → `400 INVALID_SESSION` "too long"; stored session and revision unchanged; control with the value alone accepted |
-| TC-002 | `internal/httpapi/limit_scope_test.go`: 2000 spaces + `secretU` → 200, `fake.verifications()` equals `[secretU]`, hint of U; variant with Claude status 401 → `422 CLAUDE_TOKEN_REJECTED`, not "too long", T unchanged |
-| TC-003 | `internal/httpapi/limit_scope_test.go`: 10 spaces + 1025 `u` → `400 INVALID_CLAUDE_TOKEN` "too long", no verification, T unchanged; boundary 2000 spaces + 1024 `u` → one verification, no "too long" |
-| TC-004 | `internal/httpapi/limit_scope_test.go`: 9000 spaces for the session and 2000 for the token, then the mixed blank run (`longBlank`) → `assertUntouchedSave`, no verification |
+| TC-001 | `internal/httpapi/limit_wording_test.go` (new): `sessionPart` of 4100 spaces + a valid session value + 4100 spaces → `400 INVALID_SESSION` "too long"; stored session and revision unchanged; control with the value alone accepted |
+| TC-002 | `internal/httpapi/limit_wording_test.go`: 2000 spaces + `secretU` → 200, `fake.verifications()` equals `[secretU]`, hint of U; variant with Claude status 401 → `422 CLAUDE_TOKEN_REJECTED`, not "too long", T unchanged |
+| TC-003 | `internal/httpapi/limit_wording_test.go`: 10 spaces + 1025 `u` → `400 INVALID_CLAUDE_TOKEN` "too long", no verification, T unchanged; boundary 2000 spaces + 1024 `u` → one verification, no "too long" |
+| TC-004 | `internal/httpapi/limit_wording_test.go`: 9000 spaces for the session and 2000 for the token, then the mixed blank run (`longBlank`) → `assertUntouchedSave`, no verification |
 
 Commands: `go test ./...`, `go vet ./...`, `gofmt -l .`.
 
@@ -322,7 +322,7 @@ Commands: `go test ./...`, `go vet ./...`, `gofmt -l .`.
 - Documentation: `doc/leboncoin-session.md` (done in this stage), this file, and the amendment notes in the [LeBoncoin session settings](../leboncoin-session-settings/technical.md), [Claude token settings](../claude-token-settings/technical.md) and [session capture](../leboncoin-session-capture/technical.md) technical specifications.
 - No change to the schema, the collector, AI reviews, auth, `playwright.config.ts`, `package.json` or `scripts/`.
 - Issue #286: `internal/service/settings.go` (rule and doc comment), `internal/leboncoin/session.go` (doc comment only), tests listed in "Tests (issue #286)"; `API_SPECIFICATION.md` and the TS-LBC-SET-009 / TS-CLT-SET-011 rows are updated in this technical stage. No frontend, schema or refactoring change; no manual follow-up.
-- Issue #289: `API_SPECIFICATION.md` (two sentences, done in this technical stage, see "Per-entry length limits"), `internal/httpapi/limit_scope_test.go` (new tests). `functional.md` and the UC-SECRET-007 file were corrected in the specification stage. No production code, frontend, schema or refactoring change; no manual follow-up.
+- Issue #289: `API_SPECIFICATION.md` (two sentences, done in this technical stage, see "Per-entry length limits"), `internal/httpapi/limit_wording_test.go` (new tests). `functional.md` and the UC-SECRET-007 file were corrected in the specification stage. No production code, frontend, schema or refactoring change; no manual follow-up.
 
 ## Tests
 
