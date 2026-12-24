@@ -272,25 +272,25 @@ None. The duplicated "reload after request" try/catch is not extracted (two line
 
 ### Test files per test case
 
-All e2e, Playwright with a mocked API (no backend), in a new file `tests/ai-review-refused-reload.spec.ts` with its own `context.route` mock (the shared mocks of `tests/leboncoin-ai-review.spec.ts` always answer the review POST with 202, so they are left untouched). The mock keeps a counter of item GETs and lets each test choose the POST status/body and the next GET body.
+All e2e, Playwright with a mocked API (no backend), in `tests/leboncoin-ai-review.spec.ts`, titled `issue #371 TC-001` … `TC-005` (new spec files would need a `playwright.config.ts` `testMatch` change, which only the owner makes). Its `mockAmazonApi` records the item GETs (`detailsGets`), lets a test choose the review POST reply (`reviewReply`) and make the item GET fail (`failDetails`); each test changes the item from `onReviewPost` so the next GET returns the new state.
 
 | Test case | Test file | Notes |
 | --- | --- | --- |
-| TC-001 | `tests/ai-review-refused-reload.spec.ts` | POST `409 AI_REVIEW_ITEM_STOPPED`; next GET `unavailableReason: "stopped"`; asserts the error, a second GET, no button, stopped message, earlier review text, no `InlineLoading` |
-| TC-002 | `tests/ai-review-refused-reload.spec.ts` | POST `409 AI_REVIEW_NO_CURRENT_PRICE`; next GET `"no_current_price"`; asserts no stopped message |
-| TC-003 | `tests/ai-review-refused-reload.spec.ts` | LeBoncoin item; POST `409 CLAUDE_TOKEN_MISSING`; next GET `tokenConfigured: false`; button disabled, token message shown |
-| TC-004 | `tests/ai-review-refused-reload.spec.ts` | POST fails (500) and next GET fails (`route.abort()` / 500); content unchanged, button present, exactly one error notification |
-| TC-005 | `tests/ai-review-refused-reload.spec.ts` | transient POST failure, GET same state; second click succeeds (202) and the pending then completed review shows |
+| TC-001 | `tests/leboncoin-ai-review.spec.ts` | POST `409 AI_REVIEW_ITEM_STOPPED`; next GET `unavailableReason: "stopped"`; asserts the error, a second GET, no button, stopped message, earlier review text, no `InlineLoading` |
+| TC-002 | `tests/leboncoin-ai-review.spec.ts` | POST `409 AI_REVIEW_NO_CURRENT_PRICE`; next GET `"no_current_price"`; asserts no stopped message |
+| TC-003 | `tests/leboncoin-ai-review.spec.ts` | LeBoncoin item; POST `409 CLAUDE_TOKEN_MISSING`; next GET `tokenConfigured: false`; button disabled, token message shown |
+| TC-004 | `tests/leboncoin-ai-review.spec.ts` | POST fails (500) and next GET fails (`route.abort()`); content unchanged, button present, exactly one error notification |
+| TC-005 | `tests/leboncoin-ai-review.spec.ts` | transient POST failure, GET same state; second click succeeds (202) and the pending then completed review shows |
 
 ### Files to change
 
 - `src/App.tsx` (implementation).
-- `tests/ai-review-refused-reload.spec.ts` (new, tests stage).
+- `tests/leboncoin-ai-review.spec.ts` (tests stage).
 - `doc/specifications/amazon-item-ai-review/technical.md` (this section).
 
 ### Manual steps for the owner
 
-None. No CI, script, dependency, `playwright.config.ts` or `vite.config.ts` change; the new spec is picked up by the existing Playwright configuration.
+None. No CI, script, dependency, `playwright.config.ts` or `vite.config.ts` change; the cases live in an existing spec file already picked up by the Playwright configuration.
 
 ### TDD note
 

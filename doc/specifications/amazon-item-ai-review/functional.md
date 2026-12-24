@@ -1,6 +1,6 @@
 # Functional specification: Amazon item AI review and purchase goal
 
-Status: specified (issue #305); FR-AMZ-ITEM-AIR-035–036 specified (issue #371)
+Status: specified (issue #305); FR-AMZ-ITEM-AIR-035–036 implemented (issue #371)
 Owner: functional specification agent
 User decision/reference: GitHub issue #305 "Purchase goal and AI review is also available on Amazon items" (2026-11-24) and the answers of redjhawk (2026-11-24, 2026-11-25), recorded below as D-1–D-8.
 
