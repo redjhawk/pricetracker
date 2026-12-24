@@ -1,0 +1,42 @@
+[
+  {
+    "file": "src/components/SettingsModal.tsx",
+    "line": 121,
+    "category": "simplify",
+    "body": "The new capture-phase Escape handler repeats the guard of the existing close() (`if (savingRef.current) return; onClose();`). Reuse it, e.g. keep a ref to the latest close or call close() from the handler, so the saving rule lives in one place. Also, when no tooltip is open, Carbon's Modal still gets the Escape and calls onClose a second time; make sure onClose is idempotent or stop propagation after handling (event.stopPropagation()) so the close runs once.",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "src/components/SettingsModal.tsx",
+    "line": 127,
+    "category": "readability",
+    "body": "The effect depends on `onClose`, so it re-subscribes on every render when the parent passes an inline callback. Other effects in this file use refs (savingRef) for latest values; follow that idiom (ref to the latest close) so the listener is registered once per open.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "tests/leboncoin-session-settings.spec.ts",
+    "line": 1257,
+    "category": "test",
+    "body": "TC-001, TC-002 and TC-003 duplicate the steps of loadingLoadedEscapeRound (hold, open, loading check, focus checks, release, loaded checks, Escape). Each test re-implements part of the helper, and TC-003 just calls the helper, so TC-001 and TC-002 are subsets of it. Split the helper into small steps or drop the overlap to avoid repeated setup.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "tests/leboncoin-session-settings.spec.ts",
+    "line": 1219,
+    "category": "test",
+    "body": "openSettingsByKeys uses page.waitForTimeout(pause) and TC-009 adds another fixed waitForTimeout(150). Fixed sleeps are time-based and make the test timing-fragile; per factory-testing-rules prefer waiting on an observable state (dialog visible, field enabled). If the pause is the point of the scenario, say so in a comment.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "tests/leboncoin-session-settings.spec.ts",
+    "line": 1227,
+    "category": "test",
+    "body": "focusDialogControl identifies the focused control by building a `aria-label|label|textContent` string and matching regexes such as /^\\|\\|Cancel$/. This couples the tests to the DOM text layout and is hard to read. Prefer asserting with role-based locators (expect(page.getByRole('button',{name:'Cancel'})).toBeFocused()) after the Tab presses.",
+    "axis": "standards",
+    "id": "R1-05"
+  }
+]
