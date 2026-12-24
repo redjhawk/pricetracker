@@ -1,0 +1,9 @@
+[
+  {
+    "id": "R1-01",
+    "blocking": false,
+    "reason": "Style nit with no correctness impact; the reviewer confirms the test is behavioural and correct, and the inline fixture is specific to this one case.",
+    "followup": "note",
+    "todo": "Optional readability: in `internal/amazon/customer_rating_test.go` around line 92, move the seven-line nested real-markup HTML literal into a named constant or helper above the table so the table rows stay short."
+  }
+]
