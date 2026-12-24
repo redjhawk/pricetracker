@@ -91,6 +91,8 @@ type Options struct {
 	SchedulePause func(context.Context) bool // nil = 5–60 s pause between scheduled checks; false = cancelled
 	// AmazonBrowserOrigin is for tests only: BrowserOptions.Origin of the default browser collector.
 	AmazonBrowserOrigin string
+	// ClaudeURL is for tests only: replaces the Claude API URL; empty = the real one.
+	ClaudeURL string
 	// BeforePasswordCheck is for tests only: called while a login holds the password-check slot.
 	BeforePasswordCheck func(context.Context)
 	// BeforeHashUpgrade is for tests only: called while a login holds the slot, before the replacement hash.
