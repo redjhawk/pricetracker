@@ -139,9 +139,21 @@ func acquireLoginCheck(ctx context.Context) error {
 	}
 }
 
-// checkPassword reports whether password matches the stored hash of a login; err is only a
+// parsePasswordHash reads the stored text format; ok is false for a malformed hash.
+// Not implemented yet (issue #269).
+func parsePasswordHash(stored string) (iterations int, salt, want []byte, ok bool) {
+	return 0, nil, nil, false
+}
+
+// checkPassword reports whether password matches the stored hash of a login and returns the
+// replacement hash of a lower-cost match (not implemented yet, issue #269); err is only a
 // cancelled wait or the busy refusal.
-func (s *Service) checkPassword(ctx context.Context, stored, password string) (bool, error) {
+func (s *Service) checkPassword(ctx context.Context, stored, password string) (bool, string, error) {
+	matches, err := s.checkPasswordMatch(ctx, stored, password)
+	return matches, "", err
+}
+
+func (s *Service) checkPasswordMatch(ctx context.Context, stored, password string) (bool, error) {
 	parts := strings.Split(stored, "$")
 	if len(parts) != 4 || parts[0] != "pbkdf2-sha256" {
 		return false, nil
@@ -246,7 +258,7 @@ func (s *Service) Login(ctx context.Context, client, username, password string) 
 	if err != nil {
 		stored = dummyPasswordHash()
 	}
-	matches, checkErr := s.checkPassword(ctx, stored, password)
+	matches, _, checkErr := s.checkPassword(ctx, stored, password)
 	if checkErr != nil {
 		// Cancelled and busy logins are not counted.
 		return "", store.User{}, checkErr

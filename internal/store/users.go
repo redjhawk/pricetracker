@@ -133,6 +133,12 @@ func (s *Store) UserByUsername(ctx context.Context, username string) (User, erro
 	return scanUser(s.db.QueryRowContext(ctx, "SELECT "+userColumns+" FROM users WHERE username = ?", username))
 }
 
+// UpgradePasswordHash replaces the user's password hash only while it is still oldHash; it
+// reports whether the row was updated. Not implemented yet (issue #269).
+func (s *Store) UpgradePasswordHash(ctx context.Context, userID int64, oldHash, newHash string) (bool, error) {
+	return false, nil
+}
+
 // ListUsers returns the regular users ordered by username.
 func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT "+userColumns+" FROM users WHERE role = 'user' ORDER BY username")
