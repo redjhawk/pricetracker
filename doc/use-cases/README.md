@@ -55,6 +55,16 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-LOGIN-LIM-002 — Log in while another client is locked out for the same username](login-attempt-limits/UC-LOGIN-LIM-002-log-in-while-another-client-is-locked-out.md)
 - [UC-LOGIN-LIM-003 — Log in when too many password checks are waiting](login-attempt-limits/UC-LOGIN-LIM-003-log-in-when-too-many-password-checks-are-waiting.md)
 
+## Password hash cost
+
+- [UC-PWD-COST-001 — Set a password that is stored at the current hash cost](password-hash-cost/UC-PWD-COST-001-set-password-with-current-hash-cost.md)
+- [UC-PWD-COST-002 — Log in with an older hash after the upgrade](password-hash-cost/UC-PWD-COST-002-log-in-with-an-older-hash-after-the-upgrade.md)
+- [UC-PWD-COST-003 — Log in with a hash at or above the current cost](password-hash-cost/UC-PWD-COST-003-log-in-with-a-hash-at-or-above-the-current-cost.md)
+- [UC-PWD-COST-004 — A login that does not succeed leaves the stored hash unchanged](password-hash-cost/UC-PWD-COST-004-failed-login-leaves-the-stored-hash.md)
+- [UC-PWD-COST-005 — The operator resets the admin password while a login upgrades the hash](password-hash-cost/UC-PWD-COST-005-password-reset-while-a-login-upgrades-the-hash.md)
+- [UC-PWD-COST-006 — Log in when the hash upgrade cannot be stored](password-hash-cost/UC-PWD-COST-006-log-in-when-the-hash-upgrade-cannot-be-stored.md)
+- [UC-PWD-COST-007 — Log in while another login's hash upgrade is computed](password-hash-cost/UC-PWD-COST-007-log-in-while-a-hash-upgrade-is-computed.md)
+
 ## Session cookie security
 
 - [UC-COOKIE-001 — Log in through the HTTPS reverse proxy](session-cookie-security/UC-COOKIE-001-log-in-through-https-reverse-proxy.md)

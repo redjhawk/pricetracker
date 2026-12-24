@@ -677,6 +677,8 @@ Since 2026-11-23 (issue #266, [technical spec](doc/specifications/login-attempt-
 - Password checks run one at a time. When 4 logins already wait for one, a further login that needs a check gets `429 LOGIN_BUSY` at once. The lock is checked first, so a locked pair gets `LOGIN_LOCKED`, never `LOGIN_BUSY`. Busy and cancelled logins are not counted.
 - `400 INVALID_JSON` is not counted.
 
+Since 2026-12-24 (issue #269, [technical spec](doc/specifications/password-hash-cost/technical.md)); request, response and errors unchanged: new password hashes use 600 000 PBKDF2 iterations, and a successful login with a stored hash of fewer iterations replaces it with a 600 000-iteration hash of the same password (never over a hash replaced meanwhile; a failed replacement does not fail the login). The first such login of an account takes longer once.
+
 ### Log out
 
 `POST /api/v1/auth/logout` → `204`; deletes the current session if any and clears the cookie.
