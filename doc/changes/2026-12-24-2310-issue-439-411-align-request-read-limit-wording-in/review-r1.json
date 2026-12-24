@@ -1,0 +1,26 @@
+[
+  {
+    "file": "internal/httpapi/read_limit_wording_docs_test.go",
+    "line": 47,
+    "category": "nit",
+    "body": "glossaryReadLimit, functionalReadLimit and useCaseStep3 call t.Fatalf through oneLine but, unlike oneLine, do not call t.Helper(); failure lines point at the wrapper. Add t.Helper() to the three wrappers.",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/httpapi/read_limit_wording_docs_test.go",
+    "line": 65,
+    "category": "test",
+    "body": "The tests assert exact doc phrases (\"counted from the moment the request headers were received\", \"5 s header time limit\"), so any rewording of the specs breaks them while the meaning stays the same (factory-testing-rules: coupled to wording, not behaviour). Consider asserting only the stable facts (15 s, header-relative, 20 s bound) or accept this as a deliberate doc-lint, and say so in the file comment.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "internal/httpapi/read_limit_wording_docs_test.go",
+    "line": 78,
+    "category": "readability",
+    "body": "TC004 regexes (`15 s[^.;]*whole request`) are cryptic and hard to maintain. Add a comment naming which wrong sentences they catch, or reduce to one pattern.",
+    "axis": "standards",
+    "id": "R1-03"
+  }
+]
