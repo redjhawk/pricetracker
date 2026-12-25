@@ -1,8 +1,8 @@
 # Technical specification: choose an existing purchase goal
 
-Status: ready; TS-GOAL-CHOICE-010–012 implemented (issue #373, maintenance: no behaviour change)
-Functional specification: [functional.md](functional.md) (ready, FR-GOAL-CHOICE-001–019)
-Test cases: issue #304 [testcases.md](../../changes/2026-11-24-0833-issue-304-ai-purchase-goal-let-the-user-to-choose/testcases.md) (TC-001–TC-014); issue #373 [testcases.md](../../changes/2026-11-27-2251-issue-373-fix-stale-doc-comment-on-store-purchaseg/testcases.md) (TC-001–TC-003)
+Status: ready; TS-GOAL-CHOICE-010–012 implemented (issue #373, maintenance: no behaviour change); TS-GOAL-CHOICE-013–015 specified (issue #329, maintenance: no behaviour change)
+Functional specification: [functional.md](functional.md) (ready, FR-GOAL-CHOICE-001–022)
+Test cases: issue #304 [testcases.md](../../changes/2026-11-24-0833-issue-304-ai-purchase-goal-let-the-user-to-choose/testcases.md) (TC-001–TC-014); issue #373 [testcases.md](../../changes/2026-11-27-2251-issue-373-fix-stale-doc-comment-on-store-purchaseg/testcases.md) (TC-001–TC-003); issue #329 [testcases.md](../../changes/2026-12-25-0005-issue-329-mark-purchase-goal-choice-as-implemented/testcases.md) (TC-001–TC-004)
 API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), section "LeBoncoin purchase goal (2026-10-04)" → "List the existing purchase goals (issue #304)"
 Extends: [LeBoncoin purchase goal technical specification](../leboncoin-purchase-goal/technical.md)
 
@@ -26,6 +26,9 @@ The list of existing goals is not stored: the server derives it at each request 
 | TS-GOAL-CHOICE-010 | FR-GOAL-CHOICE-017 | The one-line doc comment directly above `func (s *Store) PurchaseGoals` in `internal/store/store.go` is rewritten to name the owner's tracked items (LeBoncoin and Amazon) (issue #373). |
 | TS-GOAL-CHOICE-011 | FR-GOAL-CHOICE-018 | Signature, SQL query (no platform filter) and body of `Store.PurchaseGoals` unchanged (issue #373). |
 | TS-GOAL-CHOICE-012 | FR-GOAL-CHOICE-019 | No other file outside `doc/` changes; no test file is added (proved by repository checks and the existing suites, issue #373). |
+| TS-GOAL-CHOICE-013 | FR-GOAL-CHOICE-020 | The status cell of the Purchase goal choice row in `doc/FUNCTIONAL_SPECIFICATIONS.md` is replaced by the literal text of FR-GOAL-CHOICE-020 (issue #329). |
+| TS-GOAL-CHOICE-014 | FR-GOAL-CHOICE-021 | The `Status:` line of `functional.md` is replaced by the literal text of FR-GOAL-CHOICE-021 (issue #329). |
+| TS-GOAL-CHOICE-015 | FR-GOAL-CHOICE-022 | Nothing else changes: other cells and rows, FR-GOAL-CHOICE-001–019, the change records, `doc/todo/` and the TC-014 `test.fixme` stay as they are (issue #329). |
 
 ## API
 
@@ -216,6 +219,47 @@ FR-GOAL-CHOICE-019 allows no change outside `doc/` other than `store.go`, so no 
 ### Refactoring
 
 None (the comment fix is the change itself).
+
+### Manual follow-ups
+
+None.
+
+## Issue #329: mark the feature as implemented in the specification index
+
+Maintenance only: two documentation texts are replaced; no behaviour changes (FR-GOAL-CHOICE-020–022, TS-GOAL-CHOICE-013–015).
+
+### Documentation changes (development stage)
+
+- `doc/FUNCTIONAL_SPECIFICATIONS.md`, section 15, row "Purchase goal choice": replace the third cell (the status) with exactly `implemented (issue #304); FR-GOAL-CHOICE-011 pending sharing (TC-014); FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance, no behaviour change); FR-GOAL-CHOICE-020–022 implemented (issue #329, maintenance, no behaviour change)`. The first two cells (`Purchase goal choice` and the link `[purchase-goal-choice](specifications/purchase-goal-choice/functional.md)`) and every other line of the file stay byte for byte. Use en dashes (–) in the ranges.
+- `doc/specifications/purchase-goal-choice/functional.md`, line 3: replace with exactly `Status: implemented (issue #304); FR-GOAL-CHOICE-011 pending sharing (TC-014); FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance); FR-GOAL-CHOICE-020–022 implemented (issue #329, maintenance)`. No other line of that file changes.
+- This file: when the change is delivered, the `Status:` line at the top marks TS-GOAL-CHOICE-013–015 as implemented (issue #329).
+- Not changed: `tests/leboncoin-purchase-goal.spec.ts` (TC-014 stays `test.fixme`), `doc/todo/`, and the change folders of issues #304, #305 and #373.
+
+### Backend, frontend, API, persistence
+
+Not affected: no Go, TypeScript or CSS file changes; no endpoint, request, response, error, schema, migration or concurrency change. `API_SPECIFICATION.md` is unchanged. Data deletion and hard-to-undo steps: none; the change is reverted by restoring the two texts.
+
+### Tests
+
+The cases are new Go unit tests that read the documentation files (the pattern of `internal/httpapi/read_limit_wording_docs_test.go`). They go in one new file, `internal/docs/status_test.go` (package `docs_test`; a package with only a test file builds under `go vet ./...` and `go test ./...`). The test resolves the repository root with `runtime.Caller(0)` (two directories above the file) and reads files from there. Shared helpers: `readFile(t, rel)`, and `indexRow(t)`, which returns the cells of the single table row of `doc/FUNCTIONAL_SPECIFICATIONS.md` whose first cell is `Purchase goal choice`: split the line on `|`, trim each cell, and fail unless exactly one row matches.
+
+The tests are red on the base branch (the status cell and the status line still say `specified (issue #304)`) and green once the development stage replaces the two texts, so the normal TDD red gate applies. No manual follow-up is needed.
+
+| Test case | Test file | Notes |
+| --- | --- | --- |
+| TC-001 | `internal/docs/status_test.go` | `TestPurchaseGoalChoiceIndexStatus`: the status cell equals the literal of FR-GOAL-CHOICE-020; contains neither `specified (` nor `Store.PurchaseGoals`; exactly one row. |
+| TC-002 | `internal/docs/status_test.go` | `TestPurchaseGoalChoiceStatusLine`: exactly one line starting with `Status:` in `functional.md`, equal to the literal of FR-GOAL-CHOICE-021. |
+| TC-003 | `internal/docs/status_test.go` | `TestPurchaseGoalChoiceIndexRowKeepsCells`: Subject cell and the link cell as before; the link target `doc/specifications/purchase-goal-choice/functional.md` exists. The count of rows whose status contains `specified (issue #` is not hard-coded: the test asserts that the other rows named in the index (for example Masked secrets in Settings and Claude token settings) still contain `specified (issue #`. |
+| TC-004 | `internal/docs/status_test.go` and the gates | `TestPurchaseGoalChoiceFixmeKept`: `tests/leboncoin-purchase-goal.spec.ts` still contains a line with `test.fixme(` and `TC-014`. `go vet ./...` and `go test ./...` pass. The diff review (only `doc/` files and the new test changed) is done by the reviewer. |
+
+### Files to change
+
+- `doc/FUNCTIONAL_SPECIFICATIONS.md` (the row), `doc/specifications/purchase-goal-choice/functional.md` (line 3), this file (status line) — development stage.
+- `internal/docs/status_test.go` (new) — tests stage.
+
+### Refactoring
+
+None.
 
 ### Manual follow-ups
 
