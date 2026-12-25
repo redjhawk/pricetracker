@@ -4,7 +4,7 @@
 **Supporting systems:** PriceFollower server
 **Trigger:** A client sends the headers of a request to an endpoint that reads a request body, then sends the body very slowly or stops sending it.
 **Origin:** Issues #273, #335 and #411.
-**Covers:** FR-HTTP-TMO-001, FR-HTTP-TMO-007, FR-HTTP-TMO-008, FR-HTTP-TMO-011
+**Covers:** FR-HTTP-TMO-001, FR-HTTP-TMO-007, FR-HTTP-TMO-008, FR-HTTP-TMO-011, FR-HTTP-TMO-014
 
 ## Preconditions
 
@@ -16,7 +16,7 @@
 
 1. The client opens a connection and sends the request headers within the header time limit (5 s), for example a `POST /api/v1/items` with a valid body announced.
 2. The client sends the body one byte per second.
-3. The request read limit (15 s, counted from the start of the request) passes before the body is completely received.
+3. The request read limit (15 s, counted from the moment the request headers were received) passes before the body is completely received.
 4. The server does not carry out the request and sends the client no success response.
 5. The server closes the connection, between 15 s and 20 s after the request started (FR-HTTP-TMO-001).
 6. Meanwhile, another client's `GET /api/v1/items` is answered normally, and the server keeps running (FR-HTTP-TMO-008).
