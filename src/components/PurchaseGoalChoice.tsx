@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { Dropdown, InlineLoading, TextArea } from "@carbon/react";
 import { goalLabel, isChoiceMode, type GoalChoice, type GoalOption, type GoalsState } from "../purchaseGoalChoice";
-import { goalLimitHint, goalLimitMessage, isGoalWithinLimit } from "../purchaseGoalLimit";
 
 interface Props {
   id: string;
@@ -44,9 +43,7 @@ export default function PurchaseGoalChoice({ id, label, helperText, goals, value
       <TextArea
         id={id}
         labelText={label}
-        helperText={`${helperText} ${goalLimitHint}`}
-        invalid={!isGoalWithinLimit(value.text)}
-        invalidText={goalLimitMessage}
+        helperText={helperText}
         rows={3}
         value={value.text}
         // Typed text is a new goal, so it stays visible if the drop-down appears meanwhile.
@@ -85,9 +82,7 @@ export default function PurchaseGoalChoice({ id, label, helperText, goals, value
         <TextArea
           id={id}
           labelText="Goal text"
-          helperText={`Changes apply to this item only. ${goalLimitHint}`}
-          invalid={!isGoalWithinLimit(value.text)}
-          invalidText={goalLimitMessage}
+          helperText="Changes apply to this item only."
           rows={3}
           value={value.text}
           onChange={(event) => onChange({ ...value, text: event.target.value })}

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listPurchaseGoals } from "./api/items";
-import { isGoalWithinLimit } from "./purchaseGoalLimit";
 
 export type GoalOption = { kind: "none" } | { kind: "existing"; goal: string } | { kind: "new" };
 export interface GoalChoice { option: GoalOption; text: string }
@@ -31,24 +30,37 @@ export function goalToSave(goals: GoalsState, choice: GoalChoice): string {
   return choice.text;
 }
 
-// goalOverLimit reports whether the goal that would be sent is above the goal limit.
-export function goalOverLimit(goals: GoalsState, choice: GoalChoice): boolean {
-  return !isGoalWithinLimit(goalToSave(goals, choice));
+// baseLetters maps lower-case Latin letters with diacritics and ligatures to their base
+// letters, as the server does.
+const baseLetters: Record<string, string> = {
+  à: "a", á: "a", â: "a", ã: "a", ä: "a", å: "a", æ: "ae",
+  ç: "c", ð: "d",
+  è: "e", é: "e", ê: "e", ë: "e",
+  ì: "i", í: "i", î: "i", ï: "i",
+  ñ: "n",
+  ò: "o", ó: "o", ô: "o", õ: "o", ö: "o", ø: "o", œ: "oe",
+  ß: "ss",
+  ù: "u", ú: "u", û: "u", ü: "u",
+  ý: "y", ÿ: "y",
+};
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
-// Case and accents ignored, "œ" read as "oe".
-const baseCollator = new Intl.Collator("en", { sensitivity: "base" });
-
-function comesAfter(goal: string, other: string): boolean {
-  return (baseCollator.compare(other, goal) || (other < goal ? -1 : other > goal ? 1 : 0)) > 0;
+// compareGoals is the server order: base letters (letter case and accents ignored),
+// then letter case ignored, then the exact text.
+function compareGoals(a: string, b: string): number {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  const base = (text: string) => text.replace(/[^\x00-\x7f]/g, (letter) => baseLetters[letter] ?? letter);
+  return compareText(base(x), base(y)) || compareText(x, y) || compareText(a, b);
 }
 
-// withGoal adds the item's own goal to the list when it is missing (stale list), just
-// before the first server goal that comes after it; the server order is kept.
+// withGoal adds the item's own goal to the list when it is missing (stale list).
 export function withGoal(goals: string[], goal: string): string[] {
   if (goal === "" || goals.includes(goal)) return goals;
-  const index = goals.findIndex((other) => comesAfter(goal, other));
-  return index < 0 ? [...goals, goal] : [...goals.slice(0, index), goal, ...goals.slice(index)];
+  return [...goals, goal].sort(compareGoals);
 }
 
 // usePurchaseGoals loads the existing goals each time active becomes true.
@@ -56,25 +68,24 @@ export function usePurchaseGoals(active: boolean): { state: GoalsState; reload: 
   const [state, setState] = useState<GoalsState>({ status: "loading" });
   const latest = useRef(0);
 
-  // load ignores answers after a newer request or after active became false.
-  const load = useCallback((setFailedOnError: boolean) => {
-    const request = ++latest.current;
-    const current = () => latest.current === request;
-    listPurchaseGoals().then(
-      (goals) => { if (current()) setState({ status: "ready", goals }); },
-      () => { if (setFailedOnError && current()) setState({ status: "failed" }); },
-    );
-  }, []);
-
   useEffect(() => {
     if (!active) return;
+    const request = ++latest.current;
     setState({ status: "loading" });
-    load(true);
+    listPurchaseGoals().then(
+      (goals) => { if (latest.current === request) setState({ status: "ready", goals }); },
+      () => { if (latest.current === request) setState({ status: "failed" }); },
+    );
     return () => { latest.current++; };
-  }, [active, load]);
+  }, [active]);
 
-  // A failed reload keeps the current state.
-  const reload = useCallback(() => load(false), [load]);
+  const reload = useCallback(() => {
+    const request = ++latest.current;
+    listPurchaseGoals().then(
+      (goals) => { if (latest.current === request) setState({ status: "ready", goals }); },
+      () => {},
+    );
+  }, []);
 
   return { state, reload };
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, InlineLoading, InlineNotification } from "@carbon/react";
 import { savePurchaseGoal } from "../api/items";
-import { choiceFor, goalOverLimit, goalToSave, usePurchaseGoals, withGoal, type GoalChoice, type GoalsState } from "../purchaseGoalChoice";
+import { choiceFor, goalToSave, usePurchaseGoals, withGoal, type GoalChoice, type GoalsState } from "../purchaseGoalChoice";
 import PurchaseGoalChoice from "./PurchaseGoalChoice";
 
 interface Props {
@@ -28,10 +28,8 @@ export default function PurchaseGoal({ itemId, goal, onSaved }: Props) {
     [goals.state, goal],
   );
   const draft = goalToSave(state, choice);
-  const overLimit = goalOverLimit(state, choice);
 
   async function save() {
-    if (overLimit) return;
     setSaving(true);
     setSuccess("");
     setError("");
@@ -66,7 +64,7 @@ export default function PurchaseGoal({ itemId, goal, onSaved }: Props) {
       />
       {state.status !== "loading" && (
         <div className="purchase-goal-actions">
-          <Button kind="secondary" size="sm" onClick={() => void save()} disabled={saving || overLimit || draft.trim() === goal}>
+          <Button kind="secondary" size="sm" onClick={() => void save()} disabled={saving || draft.trim() === goal}>
             Save goal
           </Button>
           {saving && <InlineLoading description="Saving the purchase goal…" />}
