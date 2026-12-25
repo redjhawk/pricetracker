@@ -85,8 +85,8 @@ export type GoalsState = { status: "loading" } | { status: "ready"; goals: strin
 - `goalLabel(goal)`: `goal.trim().split(/\s+/)`; more than four words → first four joined by one space + `"…"`; otherwise the words joined by one space (one line, FR-GOAL-CHOICE-016).
 - `choiceFor(goal)`: `""` → `{ option: none, text: "" }`; otherwise `{ option: existing goal, text: goal }`.
 - `goalToSave(goals, choice)`: `loading` → `""`; free-text mode (`failed`, or `ready` with an empty list) → `choice.text`; choice mode → `""` for "No goal", otherwise `choice.text`. The server trims.
-- `withGoal(goals, goal)`: returns `goals` plus `goal` when it is non-empty and absent, sorted with a mirror of the server comparator (same base-letter table, then lower-case compare, then exact). Used by the details page so the item's own goal is always an option even if the list is stale.
-- `usePurchaseGoals(active: boolean): { state: GoalsState; reload(): void }`: when `active` becomes true, sets `loading` and calls `listPurchaseGoals()`; success → `ready`, any error (HTTP or network) → `failed`. Answers arriving after `active` became false or after a newer request are ignored (request counter in a ref). `reload()` refetches without going back to `loading`; on failure it keeps the previous state.
+- `withGoal(goals, goal)`: returns `goals` unchanged when `goal` is empty or already in the list; otherwise a new array (the input is not mutated) with `goal` inserted just before the first server goal that comes after it (FR-GOAL-CHOICE-021), or last when none does. The server order is kept; the client does not sort and holds no base-letter table. "Comes after" uses one module-level `Intl.Collator("en", { sensitivity: "base" })` (case and accents ignored, `œ` read as `oe`), and on equality the exact text compared by UTF-16 code units. Used by the details page so the item's own goal is always an option even if the list is stale (issue #412 replaces the former copy of the server comparator).
+- `usePurchaseGoals(active: boolean): { state: GoalsState; reload(): void }`: when `active` becomes true, sets `loading` and calls `listPurchaseGoals()`; success → `ready`, any error (HTTP or network) → `failed`. Answers arriving after `active` became false or after a newer request are ignored (request counter in a ref). `reload()` refetches without going back to `loading`; on failure it keeps the previous state. Both share one internal `load(setFailedOnError: boolean)` (issue #412, FR-GOAL-CHOICE-024).
 
 ### `PurchaseGoalChoice` component (`src/components/PurchaseGoalChoice.tsx`, new, presentational)
 
@@ -220,3 +220,50 @@ None (the comment fix is the change itself).
 ### Manual follow-ups
 
 None.
+
+## Issue #412: goal choice clean-up (FR-GOAL-CHOICE-020–026)
+
+No behaviour change. The goal length limit that the same issue adds is specified in [LeBoncoin purchase goal technical](../leboncoin-purchase-goal/technical.md) (TS-PURCHASE-GOAL-011–018). Test cases: [issue #412 testcases.md](../../changes/2026-12-25-0438-issue-412-purchase-goal-limit-it-to-3-lines-and-30/testcases.md) (TC-019–TC-026).
+
+### Requirement mapping
+
+| Technical ID | Functional IDs | Technical solution |
+| --- | --- | --- |
+| TS-GOAL-CHOICE-013 | FR-GOAL-CHOICE-020, -021 | `src/purchaseGoalChoice.ts`: delete `baseLetters`, `compareText` and `compareGoals`. `withGoal` becomes the insertion described under "Goal choice helpers" (`Intl.Collator("en", { sensitivity: "base" })` plus exact-text tie-break, one pass over the server list, no sort). The server (`internal/service/purchase_goal.go`) is not touched. |
+| TS-GOAL-CHOICE-014 | FR-GOAL-CHOICE-022 | Go test of `Service.PurchaseGoals` with the six goals; expected `dessin, ecran, écran, Œuvre, ordinateur, zoom` (documented order, `œ` = `oe`). Also through `GET /api/v1/purchase-goals`. No production change. |
+| TS-GOAL-CHOICE-015 | FR-GOAL-CHOICE-023 | e2e test only: no production change. The behaviour already exists (`PurchaseGoalChoice.tsx`, free-text `onChange` turns "No goal" into "New goal"). |
+| TS-GOAL-CHOICE-016 | FR-GOAL-CHOICE-024 | `usePurchaseGoals`: one `useCallback` helper `load(setFailedOnError: boolean)` holding the only `listPurchaseGoals()` call and the only `latest.current === request` check; the effect calls `load(true)` after `setState({ status: "loading" })`, `reload` calls `load(false)`. Both take `const request = ++latest.current` inside `load`. The effect cleanup `latest.current++` is kept (answers after `active` turns false or after unmount are ignored). A failed `load(false)` does nothing; a failed `load(true)` sets `failed`. |
+| TS-GOAL-CHOICE-017 | FR-GOAL-CHOICE-025 | Text of this file: `withGoal` and `usePurchaseGoals` bullets above are already rewritten in this stage; the old wording about a client copy of the server comparator is gone. |
+| TS-GOAL-CHOICE-018 | FR-GOAL-CHOICE-026 | Existing suites unchanged and green. |
+
+### Interfaces
+
+- `withGoal(goals: string[], goal: string): string[]` keeps its signature and call site (`PurchaseGoal.tsx`).
+- `usePurchaseGoals(active)` keeps its signature and return value.
+- API, persistence, concurrency (apart from the stale-answer rule above), migrations: not affected. Backend: not affected.
+- Compatibility: the order of the extra option can differ from the server order only for the item's own goal when the list is stale and the text uses letters outside the collator's equivalences (for example `ð`, which the server maps to `d`). Such an option is then placed by the browser collation; it is still one option, and the next reload shows the server order. Accepted: the issue asks to remove the copy.
+
+### Files to change
+
+- `src/purchaseGoalChoice.ts` only (production). Tests: see below.
+
+### Tests
+
+| Test case | Test file | Notes |
+| --- | --- | --- |
+| TC-019 | `internal/service/purchase_goal_choice_test.go` (extended), `internal/httpapi/purchase_goal_choice_test.go` (extended) | Literal expected list; also fails with a byte-order sort. |
+| TC-020 | `tests/leboncoin-purchase-goal.spec.ts` | Browser-less Playwright tests (`test(...)` without `page`) that import `withGoal` from `../src/purchaseGoalChoice`. The project has no unit-test runner for `src/` and adding one is a dependency change (manual step, not needed). |
+| TC-021 | `tests/leboncoin-purchase-goal.spec.ts` | Details page with the stale list. |
+| TC-022 | `tests/leboncoin-purchase-goal.spec.ts` | Polled `GET /api/v1/items/:id` mocked to return `Gaming` after typing. |
+| TC-023 | `tests/leboncoin-purchase-goal.spec.ts` | The hook is tested through the pages with `context.route` handlers released by the test (promises): failed first load → free text; failed reload after a save keeps the drop-down and shows no loading indicator; successful reload shows the new goal; two saves whose reloads answer in reverse order (the older answer is ignored); the add-item form closed before the answer. No React test library is added. |
+| TC-024 | `internal/service/purchase_goal_sources_test.go` (new) | Go test that reads `../../src/purchaseGoalChoice.ts` and counts `listPurchaseGoals(` (1), the `latest.current === request` comparison (1), and checks `baseLetters` / `compareGoals` are absent from every file under `../../src`. |
+| TC-025 | `internal/service/purchase_goal_sources_test.go` | Reads `../../doc/specifications/purchase-goal-choice/technical.md`; asserts the absence of the old phrase quoted in FR-GOAL-CHOICE-025 (the test builds it from two string parts, so this file never contains it) and the presence of the FR-GOAL-CHOICE-021 placement wording (`just before the first server goal`). |
+| TC-026 | existing suites | No new file. |
+
+### Refactoring
+
+Reason: FR-GOAL-CHOICE-020 and -024 (duplicated comparator, duplicated load and stale check). Scope: `src/purchaseGoalChoice.ts`. Risk: low; behaviour guarded by the existing e2e tests and TC-021, TC-023. No other refactoring.
+
+### Manual follow-ups
+
+None. `tests/purchase-goal-choice.spec.ts`, named by the issue, is not in `testMatch` of `playwright.config.ts` (owner-only file), so the e2e tests go into `tests/leboncoin-purchase-goal.spec.ts`.

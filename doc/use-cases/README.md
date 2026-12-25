@@ -32,6 +32,14 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-GOAL-CHOICE-006 — A goal leaves the list once no item uses it](purchase-goal-choice/UC-GOAL-CHOICE-006-goal-leaves-list-when-no-item-uses-it.md)
 - [UC-GOAL-CHOICE-007 — Add an Amazon item while a goal is chosen](purchase-goal-choice/UC-GOAL-CHOICE-007-add-amazon-item-with-goal-chosen.md)
 - [UC-GOAL-CHOICE-008 — View the goal of an item shared by another user](purchase-goal-choice/UC-GOAL-CHOICE-008-view-goal-of-shared-item.md)
+- [UC-GOAL-CHOICE-009 — Keep the typed goal when the goal list changes while editing](purchase-goal-choice/UC-GOAL-CHOICE-009-details-page-when-goal-list-changes-while-editing.md)
+
+## Purchase goal length limit
+
+- [UC-GOAL-LIM-001 — Add an item with a purchase goal, within the limit](purchase-goal-limit/UC-GOAL-LIM-001-add-item-with-goal-within-the-limit.md)
+- [UC-GOAL-LIM-002 — Change an item's purchase goal on its details page, within the limit](purchase-goal-limit/UC-GOAL-LIM-002-change-goal-on-details-page-with-the-limit.md)
+- [UC-GOAL-LIM-003 — Keep a purchase goal saved before the limit until it is edited](purchase-goal-limit/UC-GOAL-LIM-003-keep-goal-saved-before-the-limit.md)
+- [UC-GOAL-LIM-004 — A script sends a purchase goal above the limit](purchase-goal-limit/UC-GOAL-LIM-004-script-sends-goal-above-the-limit.md)
 
 ## Responsive layout
 

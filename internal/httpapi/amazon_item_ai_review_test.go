@@ -207,11 +207,8 @@ func TestAmazonItemAIReview_TC005_AddSavesGoalAndStartsNoReview(t *testing.T) {
 		t.Fatalf("adding an Amazon item sent %d Claude requests", claude.calls())
 	}
 
-	paragraphs := make([]string, 250)
-	for index := range paragraphs {
-		paragraphs[index] = "A gift for my nephew, who loves music."
-	}
-	long := strings.Join(paragraphs, "\n\n") // about 10 000 characters
+	// Three lines within the 3-line / 300-character limit (issue #412).
+	long := "A gift for my nephew, who loves music.\nA gift for my nephew, who loves music.\nA gift for my nephew, who loves music."
 	encodedLong, _ := json.Marshal("  " + long + " \n")
 	for _, test := range []struct{ asin, body, want string }{
 		{"B012345679", `{"url":"https://www.amazon.fr/dp/B012345679","purchaseGoal":"   \n "}`, ""},

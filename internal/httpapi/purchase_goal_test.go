@@ -13,14 +13,17 @@ func TestPurchaseGoalStatuses(t *testing.T) {
 	if details := callPath(server, http.MethodGet, "/api/v1/items/lbc", ""); !strings.Contains(details.Body.String(), `"purchaseGoal":""`) {
 		t.Fatalf("existing item goal %s", details.Body.String())
 	}
+	// Issue #412: a goal above 3 lines or 300 characters is refused.
 	long := strings.Repeat("Light Linux distro. ", 500)
-	saved := callPath(server, http.MethodPut, "/api/v1/items/lbc/purchase-goal", `{"purchaseGoal":"`+long+`"}`)
-	want := `{"changed":true,"purchaseGoal":"` + strings.TrimSpace(long) + `","reviewStarted":false}`
+	assertError(t, callPath(server, http.MethodPut, "/api/v1/items/lbc/purchase-goal", `{"purchaseGoal":"`+long+`"}`), 400, "INVALID_PURCHASE_GOAL", "The purchase goal must have at most 3 lines and 300 characters.")
+	within := strings.Repeat("Light Linux distro. ", 15)
+	saved := callPath(server, http.MethodPut, "/api/v1/items/lbc/purchase-goal", `{"purchaseGoal":"`+within+`"}`)
+	want := `{"changed":true,"purchaseGoal":"` + strings.TrimSpace(within) + `","reviewStarted":false}`
 	if saved.Code != 200 || strings.TrimSpace(saved.Body.String()) != want {
 		t.Fatalf("save %d %s", saved.Code, saved.Body.String())
 	}
-	if details := callPath(server, http.MethodGet, "/api/v1/items/lbc", ""); !strings.Contains(details.Body.String(), `"purchaseGoal":"`+strings.TrimSpace(long)+`"`) {
-		t.Fatal("long goal not returned in details")
+	if details := callPath(server, http.MethodGet, "/api/v1/items/lbc", ""); !strings.Contains(details.Body.String(), `"purchaseGoal":"`+strings.TrimSpace(within)+`"`) {
+		t.Fatal("goal not returned in details")
 	}
 	assertError(t, callPath(server, http.MethodPut, "/api/v1/items/lbc/purchase-goal", `{"purchaseGoal":3}`), 400, "INVALID_JSON", "")
 	assertError(t, callPath(server, http.MethodPut, "/api/v1/items/lbc/purchase-goal", `{}`), 400, "INVALID_JSON", "")
