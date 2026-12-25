@@ -27,7 +27,7 @@ export default function AddItemModal({ open, onClose, onAdded }: Props) {
   const overLimit = goalOverLimit(goals.state, choice);
 
   async function submit() {
-    if (submitting || overLimit) return;
+    if (overLimit) return;
     if (!url.trim()) {
       setError("Enter an Amazon or LeBoncoin listing URL.");
       return;
