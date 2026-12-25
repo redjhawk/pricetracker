@@ -8,16 +8,21 @@ import (
 
 // Main functional specification marks the Amazon item AI review (issue #305)
 // as implemented (issue #370, FR-AMZ-ITEM-AIR-037 to -042). Documentation only.
+// Issue #444 (FR-AMZ-ITEM-AIR-043): these checks read no other row's status.
 
 const (
 	mainSpecPath        = "../../doc/FUNCTIONAL_SPECIFICATIONS.md"
 	amazonAIRFuncPath   = "../../doc/specifications/amazon-item-ai-review/functional.md"
 	amazonAIRTechPath   = "../../doc/specifications/amazon-item-ai-review/technical.md"
+	amazonAIRTestPath   = "main_spec_amazon_review_docs_test.go"
 	amazonAIRHeading    = "### 5.6a Amazon item AI review and purchase goal (implemented, issue #305)"
 	amazonAIRAnchor     = "56a-amazon-item-ai-review-and-purchase-goal-implemented-issue-305"
 	amazonAIROldAnchor  = "#56a-amazon-item-ai-review-and-purchase-goal-specified-issue-305"
 	itemDetailsPrefix   = "Shows item metadata, recent price detections"
 	itemDetailsExpected = "Shows item metadata, recent price detections, collection status, source listing, refresh action, and deletion action. LeBoncoin items also show the purchase goal and the AI review section; Amazon items also show the purchase goal and their AI review section ([5.6a](#56a-amazon-item-ai-review-and-purchase-goal-implemented-issue-305))."
+	// Two literals joined so that this file never holds the whole phrase.
+	claudeSpecifiedPhrase   = "FR-CLT-SET-014 " + "specified (issue #305)"
+	claudeImplementedPhrase = "FR-CLT-SET-014 " + "implemented (issue #305)"
 )
 
 func mainSpec(t *testing.T) string {
@@ -32,9 +37,28 @@ func githubSlug(heading string) string {
 	return strings.ReplaceAll(text, " ", "-")
 }
 
+// mainSpecChecks lists the checks of FR-AMZ-ITEM-AIR-037 to 042 that read the
+// main specification text.
+var mainSpecChecks = []struct {
+	name  string
+	check func(t *testing.T, spec string)
+}{
+	{"TC001", checkTC001},
+	{"TC002", checkTC002},
+	{"TC003", checkTC003},
+	{"TC004", checkTC004},
+	{"TC005", checkTC005},
+	{"TC006", checkTC006},
+	{"TC007", checkTC007},
+}
+
 // TC-001: the 5.6a heading is marked implemented.
 func TestMainSpecAmazonReview_TC001_HeadingMarkedImplemented(t *testing.T) {
-	headings := linesStarting(mainSpec(t), "###")
+	checkTC001(t, mainSpec(t))
+}
+
+func checkTC001(t *testing.T, spec string) {
+	headings := linesStarting(spec, "###")
 	count := 0
 	for _, h := range headings {
 		if h == amazonAIRHeading {
@@ -51,7 +75,11 @@ func TestMainSpecAmazonReview_TC001_HeadingMarkedImplemented(t *testing.T) {
 
 // TC-002: the item details paragraph states the review is shown.
 func TestMainSpecAmazonReview_TC002_ItemDetailsParagraph(t *testing.T) {
-	line := oneLine(t, "FUNCTIONAL_SPECIFICATIONS.md", mainSpec(t), itemDetailsPrefix)
+	checkTC002(t, mainSpec(t))
+}
+
+func checkTC002(t *testing.T, spec string) {
+	line := oneLine(t, "FUNCTIONAL_SPECIFICATIONS.md", spec, itemDetailsPrefix)
 	if line != itemDetailsExpected {
 		t.Errorf("item details paragraph = %q, want %q", line, itemDetailsExpected)
 	}
@@ -64,7 +92,11 @@ func TestMainSpecAmazonReview_TC002_ItemDetailsParagraph(t *testing.T) {
 
 // TC-003: the 5.6a link resolves to the heading.
 func TestMainSpecAmazonReview_TC003_AnchorResolvesToHeading(t *testing.T) {
-	line := oneLine(t, "FUNCTIONAL_SPECIFICATIONS.md", mainSpec(t), itemDetailsPrefix)
+	checkTC003(t, mainSpec(t))
+}
+
+func checkTC003(t *testing.T, spec string) {
+	line := oneLine(t, "FUNCTIONAL_SPECIFICATIONS.md", spec, itemDetailsPrefix)
 	match := regexp.MustCompile(`\(\[5\.6a\]\(#([^)]+)\)\)`).FindStringSubmatch(line)
 	if match == nil {
 		t.Fatalf("no 5.6a link in item details paragraph: %q", line)
@@ -73,7 +105,7 @@ func TestMainSpecAmazonReview_TC003_AnchorResolvesToHeading(t *testing.T) {
 		t.Errorf("link anchor = %q, want %q", match[1], amazonAIRAnchor)
 	}
 	var slugs []string
-	for _, h := range linesStarting(mainSpec(t), "### 5.6a ") {
+	for _, h := range linesStarting(spec, "### 5.6a ") {
 		slugs = append(slugs, githubSlug(h))
 	}
 	found := false
@@ -89,7 +121,11 @@ func TestMainSpecAmazonReview_TC003_AnchorResolvesToHeading(t *testing.T) {
 
 // TC-004: the FR-43 row is implemented.
 func TestMainSpecAmazonReview_TC004_FR43RowImplemented(t *testing.T) {
-	row := oneLine(t, "FUNCTIONAL_SPECIFICATIONS.md", mainSpec(t), "| FR-43 |")
+	checkTC004(t, mainSpec(t))
+}
+
+func checkTC004(t *testing.T, spec string) {
+	row := oneLine(t, "FUNCTIONAL_SPECIFICATIONS.md", spec, "| FR-43 |")
 	if !strings.HasPrefix(row, "| FR-43 | Implemented (issue #305):") {
 		t.Errorf("FR-43 requirement does not start with Implemented (issue #305): %q", row)
 	}
@@ -108,12 +144,15 @@ func TestMainSpecAmazonReview_TC004_FR43RowImplemented(t *testing.T) {
 
 // TC-005: the non-goals no longer list Amazon AI reviews.
 func TestMainSpecAmazonReview_TC005_NonGoalsWithoutAmazonReview(t *testing.T) {
-	text := mainSpec(t)
-	start := strings.Index(text, "## 10. Non-goals for v1\n")
+	checkTC005(t, mainSpec(t))
+}
+
+func checkTC005(t *testing.T, spec string) {
+	start := strings.Index(spec, "## 10. Non-goals for v1\n")
 	if start < 0 {
 		t.Fatal("section 10 Non-goals for v1 not found")
 	}
-	section := text[start+len("## 10. Non-goals for v1\n"):]
+	section := spec[start+len("## 10. Non-goals for v1\n"):]
 	if end := strings.Index(section, "\n## "); end >= 0 {
 		section = section[:end]
 	}
@@ -139,14 +178,22 @@ func TestMainSpecAmazonReview_TC005_NonGoalsWithoutAmazonReview(t *testing.T) {
 
 // TC-006: the old anchor is gone.
 func TestMainSpecAmazonReview_TC006_OldAnchorGone(t *testing.T) {
-	if strings.Contains(mainSpec(t), amazonAIROldAnchor) {
+	checkTC006(t, mainSpec(t))
+}
+
+func checkTC006(t *testing.T, spec string) {
+	if strings.Contains(spec, amazonAIROldAnchor) {
 		t.Errorf("main spec still contains old anchor %q", amazonAIROldAnchor)
 	}
 }
 
-// TC-007: the status table row is implemented.
+// TC-007: the status table row is implemented (also TC-444-004).
 func TestMainSpecAmazonReview_TC007_StatusRowImplemented(t *testing.T) {
-	row := oneLine(t, "FUNCTIONAL_SPECIFICATIONS.md", mainSpec(t), "| Amazon item AI review and purchase goal |")
+	checkTC007(t, mainSpec(t))
+}
+
+func checkTC007(t *testing.T, spec string) {
+	row := oneLine(t, "FUNCTIONAL_SPECIFICATIONS.md", spec, "| Amazon item AI review and purchase goal |")
 	prefix := "| Amazon item AI review and purchase goal | [amazon-item-ai-review](specifications/amazon-item-ai-review/functional.md) | implemented (issue #305);"
 	if !strings.HasPrefix(row, prefix) {
 		t.Errorf("status row does not start with %q: %q", prefix, row)
@@ -177,14 +224,6 @@ func TestMainSpecAmazonReview_TC008_FunctionalStatusLine(t *testing.T) {
 	}
 }
 
-// TC-009: the Claude token settings row is unchanged.
-func TestMainSpecAmazonReview_TC009_ClaudeTokenRowUnchanged(t *testing.T) {
-	row := oneLine(t, "FUNCTIONAL_SPECIFICATIONS.md", mainSpec(t), "| Claude token settings |")
-	if !strings.Contains(row, "FR-CLT-SET-014 specified (issue #305)") {
-		t.Errorf("Claude token settings row no longer lists FR-CLT-SET-014 specified (issue #305): %q", row)
-	}
-}
-
 // TC-010: the diff itself is checked by the development stage and the review;
 // this test locks the design sections of technical.md that must stay in place.
 func TestMainSpecAmazonReview_TC010_DesignSectionsKept(t *testing.T) {
@@ -206,5 +245,42 @@ func TestMainSpecAmazonReview_TC011_APIContractUnchanged(t *testing.T) {
 	api := readDoc(t, "../../API_SPECIFICATION.md")
 	if !strings.Contains(api, "Amazon item AI review and purchase goal (issue #305)") {
 		t.Error("API_SPECIFICATION.md lost its Amazon item AI review section")
+	}
+}
+
+// TC-012 (issue #444 TC-001): no check requires a status for the Claude token
+// settings row.
+func TestMainSpecAmazonReview_TC012_NoClaudeRowStatusCheck(t *testing.T) {
+	source := readDoc(t, amazonAIRTestPath)
+	for _, phrase := range []string{claudeSpecifiedPhrase, "FR-CLT-SET-014 " + "implemented"} {
+		if strings.Contains(source, phrase) {
+			t.Errorf("test source still contains %q", phrase)
+		}
+	}
+}
+
+// TC-013 (issue #444 TC-002, TC-003, TC-004; TC-005 is the pipeline): the
+// checks pass on the current text and on a copy where FR-CLT-SET-014 is
+// implemented.
+func TestMainSpecAmazonReview_TC013_ChecksPassOnCurrentAndModifiedText(t *testing.T) {
+	current := mainSpec(t)
+	texts := []struct {
+		name string
+		spec string
+	}{
+		{"current", current},
+		{"claude-implemented", strings.ReplaceAll(current, claudeSpecifiedPhrase, claudeImplementedPhrase)},
+	}
+	for _, text := range texts {
+		t.Run(text.name, func(t *testing.T) {
+			if text.name != "current" && !strings.Contains(current, claudeSpecifiedPhrase) {
+				t.Skip("FR-CLT-SET-014 is no longer specified in the main specification")
+			}
+			for _, c := range mainSpecChecks {
+				t.Run(c.name, func(t *testing.T) {
+					c.check(t, text.spec)
+				})
+			}
+		})
 	}
 }
