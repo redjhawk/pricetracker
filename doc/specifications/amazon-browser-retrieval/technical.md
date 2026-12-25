@@ -1,8 +1,8 @@
 # Technical specification: Amazon browser retrieval
 
 Status: ready (issue #204); TS-AMZ-BRET-008 ready (issue #226, see [Issue #226](#issue-226-ubuntu-chromium-snap-pitfall)); TS-AMZ-BRET-009 ready (issue #210, see [Issue #210](#issue-210-response-field-of-the-failure-log-line))\
-Functional specification: [functional.md](functional.md), FR-AMZ-BRET-001 – 012 (TS-AMZ-BRET-010 ready, issue #381, see [Issue #381](#issue-381-fr-39-index-wording))\
-Test cases: [#204 testcases.md](../../changes/2026-11-22-2139-issue-204-retrieval-error/testcases.md), TC-001 – TC-013; [#226 testcases.md](../../changes/2026-11-23-1020-issue-226-document-the-ubuntu-chromium-snap-pitfal/testcases.md), TC-001 – TC-004; [#210 testcases.md](../../changes/2026-11-27-2140-issue-210-document-the-response-field-of-the-amazo/testcases.md), TC-001 – TC-005; [#381 testcases.md](../../changes/2026-12-25-0301-issue-381-reword-fr-39-so-the-response-field-is-no/testcases.md), TC-001 – TC-007\
+Functional specification: [functional.md](functional.md), FR-AMZ-BRET-001 – 014 (TS-AMZ-BRET-010 ready, issue #381, see [Issue #381](#issue-381-fr-39-index-wording); TS-AMZ-BRET-011 ready, issue #449, see [Issue #449](#issue-449-uc-amz-bret-007-postcondition))\
+Test cases: [#204 testcases.md](../../changes/2026-11-22-2139-issue-204-retrieval-error/testcases.md), TC-001 – TC-013; [#226 testcases.md](../../changes/2026-11-23-1020-issue-226-document-the-ubuntu-chromium-snap-pitfal/testcases.md), TC-001 – TC-004; [#210 testcases.md](../../changes/2026-11-27-2140-issue-210-document-the-response-field-of-the-amazo/testcases.md), TC-001 – TC-005; [#381 testcases.md](../../changes/2026-12-25-0301-issue-381-reword-fr-39-so-the-response-field-is-no/testcases.md), TC-001 – TC-007; [#449 testcases.md](../../changes/2026-12-25-2139-issue-449-381-align-uc-amz-bret-007-postcondition/testcases.md), TC-001 – TC-008\
 Companions: [Amazon human-like checks](../amazon-human-checks/technical.md) (browser collector, TS-AMZ-HCHK-003 classification amended here), [Amazon browser profile recovery](../amazon-browser-profile/technical.md), [Amazon request stop](../amazon-request-stop/technical.md) (count, stop and restart, unchanged)
 
 ## Summary
@@ -33,6 +33,7 @@ Price and second-hand parsing, the failure count, stop and restart rules, the UI
 | TS-AMZ-BRET-008 | BRET-008, BRET-006 | Issue #226. One new paragraph, the snap sentence, in `### Browser for Amazon checks` of `deploy/README.md`, right after the lookup paragraph. No code change: `FindBrowser`, `BrowserNames` and `BrowserPathVariable` stay as they are. | `deploy/README.md` | #226 TC-001 – TC-004, #204 TC-011 |
 | TS-AMZ-BRET-009 | BRET-009, BRET-005 | Issue #210. In the log list of `### Browser for Amazon checks` of `deploy/README.md`, the failed-check line gets `response=…` after `cause=…`, and the item gets one sentence on `response`. No code change: `amazonGate.do` already logs `… cause=%s response=%s`. | `deploy/README.md` | #210 TC-001 – TC-005 |
 | TS-AMZ-BRET-010 | BRET-010, BRET-011, BRET-012 | Issue #381. Documentation only: the FR-39 row of `doc/FUNCTIONAL_SPECIFICATIONS.md` gets the wording of BRET-010, and no other line of the index changes. See [Issue #381](#issue-381-fr-39-index-wording). | `doc/FUNCTIONAL_SPECIFICATIONS.md` | #381 TC-001 – TC-007 |
+| TS-AMZ-BRET-011 | BRET-013, BRET-014 | Issue #449. Documentation only: the last postcondition of UC-AMZ-BRET-007 gets the wording of BRET-013, and nothing else of the use case changes. See [Issue #449](#issue-449-uc-amz-bret-007-postcondition). | `doc/use-cases/amazon-browser-retrieval/UC-AMZ-BRET-007-read-fr-39-summary-in-specification-index.md` | #449 TC-001 – TC-008 |
 
 ## Frontend
 
@@ -363,6 +364,57 @@ TDD red gate: this change adds tests for wording that the specification stage ha
 | `doc/FUNCTIONAL_SPECIFICATIONS.md` | FR-39 row wording (TS-AMZ-BRET-010); already in place |
 | `doc/specifications/amazon-browser-retrieval/technical.md` | This section |
 | `internal/httpapi/main_spec_fr39_docs_test.go` (new) | TC-001 – TC-005 |
+
+### Refactoring
+
+None.
+
+### Verification
+
+`gofmt -l .`, `go vet ./...` and `go test ./...`. `npm run build` and the Playwright suite are not affected. No manual follow-up outside the developer's paths. No open question.
+
+## Issue #449: UC-AMZ-BRET-007 postcondition
+
+FR-AMZ-BRET-013 – 014, TS-AMZ-BRET-011. Test case numbers in this section are those of the [#449 test cases](../../changes/2026-12-25-2139-issue-449-381-align-uc-amz-bret-007-postcondition/testcases.md).
+
+### Summary
+
+The last postcondition of UC-AMZ-BRET-007 said that the change's diff outside `doc/` is empty, but FR-AMZ-BRET-012 allows the documentation test `internal/httpapi/main_spec_fr39_docs_test.go`. The change is one line of documentation: the postcondition gets the wording of FR-AMZ-BRET-013. The use cases stage already wrote that line on this change's branch (the file also lists FR-AMZ-BRET-013 and 014 under **Covers** and cites issue #449 under **Origin**). The technical work is to pin the wording with tests and to keep everything else unchanged.
+
+### Frontend, Backend, API, persistence
+
+Not affected: documentation only. No file in `cmd/`, `config/`, `internal/` (except the new test file), `src/`, `web/` or `tests/` changes, and there is no migration, validation, concurrency or compatibility effect. `API_SPECIFICATION.md`, `deploy/README.md` and `README.md` do not change. There is no cross-component contract. No refactoring.
+
+### Documentation (TS-AMZ-BRET-011)
+
+`doc/use-cases/amazon-browser-retrieval/UC-AMZ-BRET-007-read-fr-39-summary-in-specification-index.md`, section `## Postconditions`: the third bullet is exactly the literal of FR-AMZ-BRET-013. The first two bullets, the preconditions, the main flow and the alternatives keep their text (FR-AMZ-BRET-014). Only the **Origin** and **Covers** header lines may also differ from the base branch, to cite issue #449 and FR-AMZ-BRET-013 and 014.
+
+### Test implementation
+
+New documentation tests in package `httpapi`, in the new file `internal/httpapi/use_case_amz_bret_007_docs_test.go`, next to `main_spec_fr39_docs_test.go` (that file is not edited). They reuse `readDoc`, `section`, `linesStarting` and `oneLine`, and the constants `mainSpecPath`, `fr39NewPhrase`, `fr39OldPhrase`, `amazonBRETFuncPath`. The use case file is read with `readDoc(t, "../../doc/use-cases/amazon-browser-retrieval/UC-AMZ-BRET-007-*.md")`, which also checks that there is exactly one such file. Test names use the prefix `TestUCAmzBret007_TCnnn_`. A Node test in `scripts/` is not used (`scripts/` is outside the paths the code stages may edit).
+
+Helper `postconditions(t)`: the lines of the `## Postconditions` section (`section(text, "## Postconditions")`), trimmed, with empty lines dropped. Helper `bulletLines(lines)`: those that start with `- `.
+
+| Test case | File | Notes |
+| --- | --- | --- |
+| TC-001 | `internal/httpapi/use_case_amz_bret_007_docs_test.go` (new) | The literal of FR-AMZ-BRET-013 is a Go constant built by concatenation, because it holds backticks. `linesStarting(text, "- The application's behaviour")` has exactly one line, equal to the literal. That line is the last element of `postconditions(t)`. |
+| TC-002 | `internal/httpapi/use_case_amz_bret_007_docs_test.go` (new) | The whole file does not contain ``the change's diff outside `doc/` is empty`` (built by concatenation). |
+| TC-003 | `internal/httpapi/use_case_amz_bret_007_docs_test.go` (new) | `bulletLines(postconditions(t))` has exactly three elements. Elements 0 and 1 equal the two literals of the test case (the FR-39 row postcondition with `(issue #226), and shows the`, and the unchanged-text postcondition). Element 2 is the TC-001 literal. |
+| TC-004 | `internal/httpapi/use_case_amz_bret_007_docs_test.go` (new) | The sections `## Preconditions`, `## Main flow` and `## Alternatives and errors` are compared with their base text, written as Go literals in the test: one precondition bullet; five numbered lines starting with `1.` to `5.`, the fifth containing `FR-AMZ-BRET-*`; two alternative bullets that start with `- **The reader only needs the browser setup:**` and `- **The reader checks the change:**`. Each is compared as a whole line, not with `Contains`. |
+| TC-005 | `internal/httpapi/use_case_amz_bret_007_docs_test.go` (new) | Reads `amazonBRETFuncPath`. FR-AMZ-BRET-001 to 009 are table rows (`\| FR-AMZ-BRET-00n \|`) and FR-AMZ-BRET-010 to 012 are bullets (`- **FR-AMZ-BRET-0nn**`), so the test checks each ID with the prefix of its form and `oneLine`: exactly one line per ID. FR-AMZ-BRET-010 contains `(issue #226), and shows the`, FR-AMZ-BRET-011 contains `the only changed line is the FR-39 row`, and FR-AMZ-BRET-012 contains ``the documentation test `internal/httpapi/main_spec_fr39_docs_test.go` ``. Text identity of 001 to 009 with the base branch is a review check, as in #381 TC-005. |
+| TC-006 | `internal/httpapi/use_case_amz_bret_007_docs_test.go` (new) | Reads `mainSpecPath`. The FR-39 row (`oneLine` of `\| FR-39 \|`) contains `fr39NewPhrase`, does not contain `fr39OldPhrase`, and ends with ` \| Must \|`. It repeats the cheap part of #381 TC-001 – TC-003 so a change of the index by this change is caught here as well. |
+| TC-007 | `internal/httpapi/use_case_amz_bret_007_docs_test.go` (new) | `os.Stat("main_spec_fr39_docs_test.go")` succeeds and is a regular file, and the path named in the postcondition (taken from the TC-001 line with a regular expression on the backtick token that ends in `_test.go`) is `internal/httpapi/` plus that file name. The existing #381 tests pass as part of `go test ./...`. |
+| TC-008 | none (diff check, whole suite) | `go vet ./...` and `go test ./...` exit 0. The factory's diff gates and the review verify that, outside `doc/`, only test files (`*_test.go`) are added or changed, and that no production file, `README.md` or `deploy/README.md` differs from the base branch. The tests stage records this limit in its report. |
+
+TDD red gate: this change adds tests for wording that the use cases stage has already written in the working tree, so TC-001 – TC-007 pass from the start. No manual step is needed for the red gate: the tests stage proves the tests by fault injection (restore the former postcondition wording and check that TC-001 and TC-002 fail; add or remove a postcondition bullet and check that TC-003 fails; change a main-flow step and check that TC-004 fails) and records it in `no-tests.md`.
+
+### Files to change
+
+| File | Change |
+| --- | --- |
+| `doc/use-cases/amazon-browser-retrieval/UC-AMZ-BRET-007-read-fr-39-summary-in-specification-index.md` | Last postcondition (TS-AMZ-BRET-011); already in place |
+| `doc/specifications/amazon-browser-retrieval/functional.md`, `technical.md` | FR-AMZ-BRET-013 – 014 and this section; already in place or written by this stage |
+| `internal/httpapi/use_case_amz_bret_007_docs_test.go` (new) | TC-001 – TC-007 |
 
 ### Refactoring
 
