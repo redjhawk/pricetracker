@@ -1,6 +1,6 @@
 # Functional specification: Amazon browser retrieval
 
-Status: ready (issue #204); FR-AMZ-BRET-008 specified (issue #226); FR-AMZ-BRET-009 implemented (issue #210); FR-AMZ-BRET-010–012 implemented (issue #381, maintenance: index summary FR-39 reworded, no behaviour change)
+Status: ready (issue #204); FR-AMZ-BRET-008 specified (issue #226); FR-AMZ-BRET-009 implemented (issue #210); FR-AMZ-BRET-010–012 implemented (issue #381, maintenance: index summary FR-39 reworded, no behaviour change); FR-AMZ-BRET-013–014 specified (issue #449, maintenance: UC-AMZ-BRET-007 postcondition aligned with FR-AMZ-BRET-012, no behaviour change)
 Owner: functional specification agent
 User decision/reference: GitHub issue #204 ("Retrieval error": since Amazon prices are read through a web browser, every product returns a retrieval error); GitHub issue #226 (document the Ubuntu Chromium snap pitfall, from review comment R4-01 on PR #206); GitHub issue #210 (document the `response` field of the failure log line, from review comment R2-03 on #206); GitHub issue #381 (reword the FR-39 index summary so the `response` field is not listed as a browser need, from review comment R1-03 on #379).
 
@@ -48,6 +48,11 @@ Terms:
 - **FR-AMZ-BRET-011** Only the FR-39 row of the index changes: the other rows, the section 5.6b paragraph on Amazon browser retrieval and the Amazon browser retrieval row of the Subject specifications table keep their text. Check: in the change's diff of `doc/FUNCTIONAL_SPECIFICATIONS.md` against the base branch, the only changed line is the FR-39 row.
 - **FR-AMZ-BRET-012** Nothing else changes: the text of FR-AMZ-BRET-001 to 009 is unchanged, the installation documentation is unchanged, outside `doc/`, the change's diff only adds the documentation test `internal/httpapi/main_spec_fr39_docs_test.go` (no production code, `deploy/README.md` or `README.md` changes), `go vet ./...` and `go test ./...` pass, and the operator observes no change in the application.
 
+### Use case alignment (issue #449, maintenance: no behaviour change)
+
+- **FR-AMZ-BRET-013** The last postcondition of use case UC-AMZ-BRET-007 (`doc/use-cases/amazon-browser-retrieval/UC-AMZ-BRET-007-read-fr-39-summary-in-specification-index.md`) is, exactly: ``- The application's behaviour and log lines are unchanged; outside `doc/`, the change's diff only adds the documentation test `internal/httpapi/main_spec_fr39_docs_test.go`.``, matching FR-AMZ-BRET-012. Check: the use case file contains that line and does not contain ``the change's diff outside `doc/` is empty``.
+- **FR-AMZ-BRET-014** Nothing else changes: the preconditions, main flow, alternatives and the other two postconditions of UC-AMZ-BRET-007 keep their text; the text of FR-AMZ-BRET-001 to 012, `doc/FUNCTIONAL_SPECIFICATIONS.md` and the installation documentation are unchanged; outside `doc/`, the change's diff only adds or changes test files (`*_test.go`), with no production code, `deploy/README.md` or `README.md` changes; `go vet ./...` and `go test ./...` pass, and the operator observes no change in the application. Check: the change's diff against the base branch.
+
 ## States and corner cases
 
 - Item states and messages are unchanged (pending, active, stale, retrieval issue, unavailable, stopped).
@@ -61,7 +66,7 @@ Terms:
 
 ## Open questions
 
-None. Stopped items follow the existing restart rule (FR-AMZ-BRET-007); the issue asks for no other change. Issue #226 gives the sentence's content and the example path (FR-AMZ-BRET-008). Issue #210 gives the documented line and the sentence's content (FR-AMZ-BRET-009). Issue #381 gives the FR-39 index wording.
+None. Stopped items follow the existing restart rule (FR-AMZ-BRET-007); the issue asks for no other change. Issue #226 gives the sentence's content and the example path (FR-AMZ-BRET-008). Issue #210 gives the documented line and the sentence's content (FR-AMZ-BRET-009). Issue #381 gives the FR-39 index wording. Issue #449 gives the UC-AMZ-BRET-007 postcondition wording (FR-AMZ-BRET-013).
 
 ## Traceability
 
