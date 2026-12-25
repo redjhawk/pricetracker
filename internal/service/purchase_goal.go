@@ -34,6 +34,11 @@ func compareGoals(a, b string) int {
 	)
 }
 
+// validateGoal checks the purchase goal limit (issue #412). Not implemented yet.
+func validateGoal(goal string) error {
+	return nil
+}
+
 // PurchaseGoals returns the requester's existing purchase goals in alphabetical order.
 func (s *Service) PurchaseGoals(ctx context.Context) ([]string, error) {
 	stored, err := s.store.PurchaseGoals(ctx, ownerFrom(ctx))

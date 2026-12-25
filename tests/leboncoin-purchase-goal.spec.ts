@@ -1,4 +1,6 @@
 import { expect, test, type BrowserContext, type Locator, type Page, type Route } from "@playwright/test";
+import { withGoal } from "../src/purchaseGoalChoice";
+import { isGoalWithinLimit } from "../src/purchaseGoalLimit";
 
 const timestamp = "2026-10-04T08:00:00Z";
 const baseItem = {
@@ -108,6 +110,9 @@ function byGoal(a: string, b: string) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+const goalLimitMessage = "The purchase goal must have at most 3 lines and 300 characters.";
+const goalRefusal = { error: { code: "INVALID_PURCHASE_GOAL", message: goalLimitMessage } };
+
 // Held goal requests must be answered or aborted before the test ends: removing the routes
 // would resume them to the dev server proxy, whose backend is not running.
 const heldGoalRoutes: Route[] = [];
@@ -123,6 +128,10 @@ async function mockGoalsApi(context: BrowserContext, options: {
   goalsReply?: GoalsReply;
   failSave?: boolean;
   postStatus?: number;
+  // staleGoals is served as is, instead of the goals derived from the items (issue #412).
+  staleGoals?: string[];
+  // rejectGoal answers add and save with the goal limit refusal (issue #412).
+  rejectGoal?: boolean;
 } = {}) {
   const state = {
     items: [...(options.items ?? [])],
@@ -132,6 +141,7 @@ async function mockGoalsApi(context: BrowserContext, options: {
     posts: [] as { url: string; purchaseGoal: string }[],
     puts: [] as { id: string; purchaseGoal: string }[],
     goals() {
+      if (options.staleGoals) return [...options.staleGoals];
       const all = [...(options.otherGoals ?? []), ...state.items.map((item) => item.goal)];
       return [...new Set(all.filter((goal) => goal.trim() !== ""))].sort(byGoal);
     },
@@ -166,6 +176,7 @@ async function mockGoalsApi(context: BrowserContext, options: {
     if (method === "POST" && url.pathname === "/api/v1/items") {
       const body = route.request().postDataJSON();
       state.posts.push(body);
+      if (options.rejectGoal) return route.fulfill({ status: 400, json: goalRefusal });
       if (options.postStatus) {
         return route.fulfill({ status: options.postStatus, json: { error: { code: "ITEM_ALREADY_TRACKED", message: "This listing is already being tracked." } } });
       }
@@ -181,6 +192,7 @@ async function mockGoalsApi(context: BrowserContext, options: {
     if (item && method === "PUT" && url.pathname === `/api/v1/items/${item.id}/purchase-goal`) {
       const goal = route.request().postDataJSON().purchaseGoal;
       state.puts.push({ id: item.id, purchaseGoal: goal });
+      if (options.rejectGoal) return route.fulfill({ status: 400, json: goalRefusal });
       if (options.failSave) {
         return route.fulfill({ status: 500, json: { error: { code: "INTERNAL_ERROR", message: "The server could not complete the request." } } });
       }
@@ -821,4 +833,395 @@ test.describe("issue #304 details page", () => {
   // Item sharing (FR-SHARE-004) is not in the API or the UI yet, so no shared item can be shown
   // (TS-GOAL-CHOICE-008). TC-001 proves that goals of other users' items are never offered.
   test.fixme("TC-014 a shared item's goal is read-only, without drop-down or Save goal", async () => {});
+});
+
+// Issue #412: purchase goal limit (TC-001 to TC-018) and goal choice clean-up (TC-019 to TC-026).
+
+const freeTextHelper = "Sent to the AI review, e.g. what you will use the item for. At most 3 lines and 300 characters.";
+const goalTextHelper = "Changes apply to this item only. At most 3 lines and 300 characters.";
+// A goal saved before the limit: 500 characters on 5 lines.
+const longLine = `${"word ".repeat(19)}word`;
+const storedLongGoal = `${[longLine, longLine, longLine, longLine].join("\n")}\n${"word ".repeat(19)}words`;
+const storedLongLabel = "word word word word…";
+const amazonItem = (goal: string): MockItem => ({ id: "amz-1", platform: "amazon", goal });
+
+// The TC-001 table of internal/service/purchase_goal_limit_test.go, with the same literal inputs.
+const limitTable: [string, string, boolean][] = [
+  ["300 ASCII characters", "a".repeat(300), true],
+  ["300 accented letters", "é".repeat(300), true],
+  ["300 emoji", "😀".repeat(300), true],
+  ["3 lines", "a\nb\nc", true],
+  ["3 lines and a trailing break", "a\nb\nc\n", true],
+  ["300 characters with surrounding spaces and breaks", `     \n${"a".repeat(300)}     \n`, true],
+  ["300 characters on 2 lines", `${"a".repeat(150)}\n${"a".repeat(149)}`, true],
+  ["empty", "", true],
+  ["whitespace only", "  \n ", true],
+  ["3 lines with CRLF", "a\r\nb\r\nc", true],
+  ["surrounding tabs", `\t${"a".repeat(300)}\t`, true],
+  ["301 ASCII characters", "a".repeat(301), false],
+  ["301 emoji", "😀".repeat(301), false],
+  ["4 lines", "a\nb\nc\nd", false],
+  ["4 lines with an empty line", "a\n\nb\nc", false],
+  ["301 characters on 3 lines", `${"a".repeat(100)}\n${"a".repeat(100)}\n${"a".repeat(99)}`, false],
+  ["4 lines with CRLF", "a\r\nb\r\nc\r\nd", false],
+  ["4 lines with CR", "a\rb\rc\rd", false],
+  ["297 letters and 2 CRLF on 3 lines", `${"a".repeat(99)}\r\n${"a".repeat(99)}\r\n${"a".repeat(99)}`, false],
+];
+
+async function expectOverLimit(scope: Page | Locator, field: Locator) {
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(scope.getByText(goalLimitMessage, { exact: true })).toBeVisible();
+}
+
+async function expectWithinLimit(scope: Page | Locator, field: Locator, helper: string) {
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await expect(scope.getByText(goalLimitMessage, { exact: true })).toHaveCount(0);
+  await expect(scope.getByText(helper, { exact: true })).toBeVisible();
+}
+
+const addButton = (dialog: Locator) => dialog.getByRole("button", { name: "Add item", exact: true });
+const freeAddField = (dialog: Locator) => dialog.getByRole("textbox", { name: "Purchase goal (optional)" });
+const freeDetailField = (page: Page) => page.getByRole("textbox", { name: "Purchase goal", exact: true });
+
+test.describe("issue #412 client rules", () => {
+  for (const [name, goal, accepted] of limitTable) {
+    test(`TC-002 the client limit ${accepted ? "accepts" : "refuses"} ${name}`, () => {
+      expect(isGoalWithinLimit(goal)).toBe(accepted);
+    });
+  }
+
+  test("TC-020 withGoal places a missing goal before the first server goal after it", () => {
+    expect(withGoal(["dessin", "ecran", "écran", "Œuvre", "zoom"], "ordinateur")).toEqual(["dessin", "ecran", "écran", "Œuvre", "ordinateur", "zoom"]);
+    expect(withGoal(["dessin", "ecran", "Œuvre", "ordinateur", "zoom"], "écran")).toEqual(["dessin", "ecran", "écran", "Œuvre", "ordinateur", "zoom"]);
+    expect(withGoal(["browsing", "gaming"], "Gaming")).toEqual(["browsing", "Gaming", "gaming"]);
+  });
+
+  test("TC-020 withGoal corner cases: present, empty, last, empty list, input kept", () => {
+    const list = ["browsing", "gaming"];
+    expect(withGoal(list, "gaming")).toEqual(["browsing", "gaming"]);
+    expect(withGoal(list, "")).toEqual(["browsing", "gaming"]);
+    expect(withGoal(list, "zoom")).toEqual(["browsing", "gaming", "zoom"]);
+    expect(withGoal([], "Gaming")).toEqual(["Gaming"]);
+    expect(list).toEqual(["browsing", "gaming"]);
+  });
+});
+
+test.describe("issue #412 goal limit", () => {
+  test("TC-011 the add form helper texts state the limit, in both modes", async ({ page, context }) => {
+    await mockGoalsApi(context);
+    await page.goto("/");
+    let dialog = await openAddForm(page);
+    await expect(freeAddField(dialog)).toBeVisible();
+    await expect(dialog.getByText(freeTextHelper, { exact: true })).toBeVisible();
+
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+    await mockGoalsApi(context, { otherGoals: ["Gaming"] });
+    await page.goto("/");
+    dialog = await openAddForm(page);
+    await choose(page, addChoice(dialog), "Gaming");
+    await expect(dialog.getByText(goalTextHelper, { exact: true })).toBeVisible();
+  });
+
+  for (const [kind, item] of [["LeBoncoin", itemA], ["Amazon", amazonItem]] as const) {
+    test(`TC-012 ${kind} details: helper texts state the limit`, async ({ page, context }) => {
+      await mockGoalsApi(context, { items: [item("")] });
+      await page.goto(`/items/${item("").id}`);
+      await expect(freeDetailField(page)).toBeVisible();
+      await expect(page.getByText(freeTextHelper, { exact: true })).toBeVisible();
+      await expect(page.getByText(goalLimitMessage, { exact: true })).toHaveCount(0);
+
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await mockGoalsApi(context, { items: [item("Gaming")], otherGoals: ["Office"] });
+      await page.goto(`/items/${item("").id}`);
+      await expect(goalText(page)).toHaveValue("Gaming");
+      await expect(page.getByText(goalTextHelper, { exact: true })).toBeVisible();
+      await expect(page.getByText(goalLimitMessage, { exact: true })).toHaveCount(0);
+    });
+  }
+
+  test("TC-013 301 characters in the add form: invalid, kept, Add item disabled; 300 are sent", async ({ page, context }) => {
+    const api = await mockGoalsApi(context);
+    await page.goto("/");
+    const dialog = await openAddForm(page);
+    const field = freeAddField(dialog);
+    await field.fill("a".repeat(301));
+    await expectOverLimit(dialog, field);
+    await expect(dialog.getByText(freeTextHelper, { exact: true })).toHaveCount(0);
+    await expect(field).toHaveValue("a".repeat(301));
+    await expect(addButton(dialog)).toBeDisabled();
+    await addButton(dialog).click({ force: true });
+    await dialog.getByRole("textbox", { name: "Listing URL" }).press("Enter");
+    await page.waitForTimeout(200);
+    expect(api.posts).toEqual([]);
+    await field.press("End");
+    await field.press("Backspace");
+    await expectWithinLimit(dialog, field, freeTextHelper);
+    await expect(addButton(dialog)).toBeEnabled();
+    await submitAddForm(dialog);
+    expect(api.posts).toEqual([{ url: lbcUrl, purchaseGoal: "a".repeat(300) }]);
+  });
+
+  test("TC-013 a fourth line typed with the keyboard is invalid; removing it is valid", async ({ page, context }) => {
+    await mockGoalsApi(context);
+    await page.goto("/");
+    const dialog = await openAddForm(page);
+    const field = freeAddField(dialog);
+    await field.focus();
+    await page.keyboard.type("a");
+    for (const letter of ["b", "c", "d"]) {
+      await page.keyboard.press("Enter");
+      await page.keyboard.type(letter);
+    }
+    await expect(field).toHaveValue("a\nb\nc\nd");
+    await expectOverLimit(dialog, field);
+    await expect(addButton(dialog)).toBeDisabled();
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await expectWithinLimit(dialog, field, freeTextHelper);
+    await expect(addButton(dialog)).toBeEnabled();
+  });
+
+  for (const [name, goal, valid] of [
+    ["300 characters and a trailing line break", `${"a".repeat(300)}\n`, true],
+    ["300 emoji", "😀".repeat(300), true],
+    ["301 emoji", "😀".repeat(301), false],
+  ] as const) {
+    test(`TC-013 the add form counts ${name} as ${valid ? "valid" : "invalid"}`, async ({ page, context }) => {
+      await mockGoalsApi(context);
+      await page.goto("/");
+      const dialog = await openAddForm(page);
+      const field = freeAddField(dialog);
+      await field.fill(goal);
+      if (valid) {
+        await expectWithinLimit(dialog, field, freeTextHelper);
+        await expect(addButton(dialog)).toBeEnabled();
+      } else {
+        await expectOverLimit(dialog, field);
+        await expect(addButton(dialog)).toBeDisabled();
+      }
+    });
+  }
+
+  for (const [kind, item] of [["LeBoncoin", itemA], ["Amazon", amazonItem]] as const) {
+    test(`TC-014 ${kind} details: 4 lines disable Save goal, 3 lines save`, async ({ page, context }) => {
+      const api = await mockGoalsApi(context, { items: [item("old")] });
+      await page.goto(`/items/${item("").id}`);
+      const field = goalText(page);
+      await expect(field).toHaveValue("old");
+      await field.fill("a\nb\nc\nd");
+      await expectOverLimit(page, field);
+      await expect(field).toHaveValue("a\nb\nc\nd");
+      await expect(saveGoal(page)).toBeDisabled();
+      expect(api.puts).toEqual([]);
+      await field.fill("a\nb\nc");
+      await expectWithinLimit(page, field, goalTextHelper);
+      await expect(saveGoal(page)).toBeEnabled();
+      await saveGoal(page).click();
+      await expect(page.getByText(/^Purchase goal saved\./)).toBeVisible();
+      expect(api.puts).toEqual([{ id: item("").id, purchaseGoal: "a\nb\nc" }]);
+    });
+  }
+
+  test("TC-014 details: over-limit New goal text and edited existing goal disable Save goal", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { items: [itemA("old")], otherGoals: ["Office"] });
+    await page.goto(`/items/${baseItem.id}`);
+    await choose(page, detailChoice(page), "New goal");
+    await goalText(page).fill("a\nb\nc\nd");
+    await expectOverLimit(page, goalText(page));
+    await expect(saveGoal(page)).toBeDisabled();
+    await choose(page, detailChoice(page), "Office");
+    await goalText(page).fill(`Office ${"a".repeat(300)}`);
+    await expectOverLimit(page, goalText(page));
+    await expect(saveGoal(page)).toBeDisabled();
+    await goalText(page).fill("old");
+    await choose(page, detailChoice(page), "old");
+    await expect(saveGoal(page)).toBeDisabled();
+    expect(api.puts).toEqual([]);
+  });
+
+  test("TC-015 a stored over-limit goal is shown in full and invalid; No goal or another goal enables Save goal", async ({ page, context }) => {
+    await mockGoalsApi(context, { items: [itemA(storedLongGoal)], otherGoals: ["Office"] });
+    await page.goto(`/items/${baseItem.id}`);
+    await expect(goalText(page)).toHaveValue(storedLongGoal);
+    await expectOverLimit(page, goalText(page));
+    await expect(saveGoal(page)).toBeDisabled();
+    await choose(page, detailChoice(page), "No goal");
+    await expect(goalText(page)).toHaveCount(0);
+    await expect(page.getByText(goalLimitMessage, { exact: true })).toHaveCount(0);
+    await expect(saveGoal(page)).toBeEnabled();
+    await choose(page, detailChoice(page), storedLongLabel);
+    await expect(saveGoal(page)).toBeDisabled();
+    await choose(page, detailChoice(page), "Office");
+    await expect(saveGoal(page)).toBeEnabled();
+    await choose(page, detailChoice(page), storedLongLabel);
+    await goalText(page).fill("word word");
+    await expectWithinLimit(page, goalText(page), goalTextHelper);
+    await expect(saveGoal(page)).toBeEnabled();
+  });
+
+  test("TC-016 an over-limit existing goal chosen in the add form disables Add item", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { otherGoals: ["Gaming", storedLongGoal] });
+    await page.goto("/");
+    const dialog = await openAddForm(page);
+    await choose(page, addChoice(dialog), storedLongLabel);
+    await expect(goalText(dialog)).toHaveValue(storedLongGoal);
+    await expectOverLimit(dialog, goalText(dialog));
+    await expect(addButton(dialog)).toBeDisabled();
+    await choose(page, addChoice(dialog), "Gaming");
+    await expect(addButton(dialog)).toBeEnabled();
+    await choose(page, addChoice(dialog), storedLongLabel);
+    await expect(addButton(dialog)).toBeDisabled();
+    await choose(page, addChoice(dialog), "No goal");
+    await expect(addButton(dialog)).toBeEnabled();
+    await choose(page, addChoice(dialog), storedLongLabel);
+    await goalText(dialog).fill("word word");
+    await expect(addButton(dialog)).toBeEnabled();
+    await submitAddForm(dialog);
+    expect(api.posts).toEqual([{ url: lbcUrl, purchaseGoal: "word word" }]);
+  });
+
+  test("TC-017 a refused add shows the limit message and keeps the form (free text)", async ({ page, context }) => {
+    await mockGoalsApi(context, { rejectGoal: true });
+    await page.goto("/");
+    const dialog = await openAddForm(page);
+    await freeAddField(dialog).fill("Gaming");
+    await addButton(dialog).click();
+    await expect(dialog.getByText("Could not add item")).toBeVisible();
+    await expect(dialog.getByText(goalLimitMessage).first()).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Listing URL" })).toHaveValue(lbcUrl);
+    await expect(freeAddField(dialog)).toHaveValue("Gaming");
+  });
+
+  test("TC-017 a refused add shows the limit message and keeps the form (drop-down)", async ({ page, context }) => {
+    await mockGoalsApi(context, { otherGoals: ["Gaming"], rejectGoal: true });
+    await page.goto("/");
+    const dialog = await openAddForm(page);
+    await choose(page, addChoice(dialog), "Gaming");
+    await addButton(dialog).click();
+    await expect(dialog.getByText("Could not add item")).toBeVisible();
+    await expect(dialog.getByText(goalLimitMessage).first()).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Listing URL" })).toHaveValue(lbcUrl);
+    await expect(selectedValue(addChoice(dialog))).toHaveText("Gaming");
+    await expect(goalText(dialog)).toHaveValue("Gaming");
+  });
+
+  for (const [kind, item] of [["LeBoncoin", itemA], ["Amazon", amazonItem]] as const) {
+    test(`TC-018 ${kind} details: a refused save shows the limit message and keeps the choice`, async ({ page, context }) => {
+      await mockGoalsApi(context, { items: [item("Gaming")], otherGoals: ["Office"], rejectGoal: true });
+      await page.goto(`/items/${item("").id}`);
+      await choose(page, detailChoice(page), "Office");
+      await saveGoal(page).click();
+      await expect(page.getByText("Could not save purchase goal")).toBeVisible();
+      await expect(page.getByText(goalLimitMessage).first()).toBeVisible();
+      await expect(selectedValue(detailChoice(page))).toHaveText("Office");
+      await expect(goalText(page)).toHaveValue("Office");
+      await page.reload();
+      await expect(selectedValue(detailChoice(page))).toHaveText("Gaming");
+    });
+  }
+});
+
+test.describe("issue #412 goal choice clean-up", () => {
+  test("TC-021 the item's goal missing from a stale list is placed by the server order", async ({ page, context }) => {
+    await mockGoalsApi(context, { items: [itemA("Gaming")], staleGoals: ["browsing", "gaming"] });
+    await page.goto(`/items/${baseItem.id}`);
+    await expect(selectedValue(detailChoice(page))).toHaveText("Gaming");
+    await expectOptions(page, detailChoice(page), ["No goal", "browsing", "Gaming", "gaming", "New goal"]);
+  });
+
+  test("TC-022 text typed before the drop-down appears stays a New goal and is saved", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { items: [itemA("")] });
+    api.running = true; // the details page polls the item while a review runs
+    await page.goto(`/items/${baseItem.id}`);
+    await freeDetailField(page).fill("Office");
+    api.items[0].goal = "Gaming";
+    await expect(selectedValue(detailChoice(page))).toHaveText("New goal", { timeout: 10_000 });
+    await expect(goalText(page)).toHaveValue("Office");
+    await saveGoal(page).click();
+    await expect(page.getByText(/^Purchase goal saved\./)).toBeVisible();
+    expect(api.puts).toEqual([{ id: baseItem.id, purchaseGoal: "Office" }]);
+  });
+
+  test("TC-023 a failed first load gives the free-text field", async ({ page, context }) => {
+    await mockGoalsApi(context, { items: [itemA("")], otherGoals: ["Office"], goalsReply: "fail" });
+    await page.goto(`/items/${baseItem.id}`);
+    await expect(freeDetailField(page)).toBeVisible();
+    await expect(detailChoice(page)).toHaveCount(0);
+  });
+
+  test("TC-023 a failed reload keeps the goals without a loading indicator", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { items: [itemA("Gaming")], otherGoals: ["Office"] });
+    await page.goto(`/items/${baseItem.id}`);
+    await expect(selectedValue(detailChoice(page))).toHaveText("Gaming");
+    api.goalsReply = "fail";
+    const before = api.goalRequests;
+    await choose(page, detailChoice(page), "Office");
+    await saveGoal(page).click();
+    await expect(page.getByText(/^Purchase goal saved\./)).toBeVisible();
+    await expect.poll(() => api.goalRequests).toBe(before + 1);
+    await expect(page.getByText("Loading your purchase goals…").filter({ visible: true })).toHaveCount(0);
+    // The list loaded before the save is kept: "Gaming" is no longer any item's goal.
+    await expectOptions(page, detailChoice(page), ["No goal", "Gaming", "Office", "New goal"]);
+  });
+
+  test("TC-023 a successful reload shows the new goals without a loading indicator", async ({ page, context }) => {
+    const otherGoals = ["Office"];
+    const api = await mockGoalsApi(context, { items: [itemA("Gaming")], otherGoals });
+    await page.goto(`/items/${baseItem.id}`);
+    await expect(selectedValue(detailChoice(page))).toHaveText("Gaming");
+    otherGoals.push("Hiking");
+    const before = api.goalRequests;
+    await choose(page, detailChoice(page), "Office");
+    await saveGoal(page).click();
+    await expect(page.getByText(/^Purchase goal saved\./)).toBeVisible();
+    await expect.poll(() => api.goalRequests).toBe(before + 1);
+    await expect(page.getByText("Loading your purchase goals…").filter({ visible: true })).toHaveCount(0);
+    await expectOptions(page, detailChoice(page), ["No goal", "Hiking", "Office", "New goal"]);
+  });
+
+  test("TC-023 an older reload answering after a newer one is ignored", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { items: [itemA("Gaming")], otherGoals: ["Office"] });
+    await page.goto(`/items/${baseItem.id}`);
+    await expect(selectedValue(detailChoice(page))).toHaveText("Gaming");
+    api.goalsReply = "hold";
+    await choose(page, detailChoice(page), "Office");
+    await saveGoal(page).click();
+    await expect(page.getByText(/^Purchase goal saved\./)).toBeVisible();
+    await expect.poll(() => heldGoalRoutes.length).toBe(1);
+    await choose(page, detailChoice(page), "Gaming");
+    await saveGoal(page).click();
+    await expect.poll(() => heldGoalRoutes.length).toBe(2);
+    const [older, newer] = heldGoalRoutes.splice(0);
+    await newer.fulfill({ json: { purchaseGoals: ["Gaming", "Newer", "Office"] } });
+    await expectOptions(page, detailChoice(page), ["No goal", "Gaming", "Newer", "Office", "New goal"]);
+    await older.fulfill({ json: { purchaseGoals: ["Gaming", "Office", "Older"] } });
+    await page.waitForTimeout(300);
+    await expectOptions(page, detailChoice(page), ["No goal", "Gaming", "Newer", "Office", "New goal"]);
+  });
+
+  test("TC-023 an answer for a closed add form is ignored", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { otherGoals: ["Fresh"], goalsReply: "hold" });
+    await page.goto("/");
+    let dialog = await openAddForm(page);
+    await expect(dialog.getByText("Loading your purchase goals…")).toBeVisible();
+    await expect.poll(() => heldGoalRoutes.length).toBe(1);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    dialog = await openAddForm(page);
+    await expect.poll(() => heldGoalRoutes.length).toBe(2);
+    const [closed, current] = heldGoalRoutes.splice(0);
+    await closed.fulfill({ json: { purchaseGoals: ["Stale"] } });
+    await page.waitForTimeout(300);
+    await expect(dialog.getByText("Loading your purchase goals…")).toBeVisible();
+    await expect(addChoice(dialog)).toHaveCount(0);
+    await current.fulfill({ json: { purchaseGoals: api.goals() } });
+    await expectOptions(page, addChoice(dialog), ["No goal", "Fresh", "New goal"]);
+  });
+
+  test("TC-026 existing goal choice examples keep their options and order", async ({ page, context }) => {
+    await mockGoalsApi(context, { otherGoals: ["browsing", "Gaming", "gaming", "photo editing"] });
+    await page.goto("/");
+    const dialog = await openAddForm(page);
+    await expectOptions(page, addChoice(dialog), ["No goal", "browsing", "Gaming", "gaming", "photo editing", "New goal"]);
+  });
 });
