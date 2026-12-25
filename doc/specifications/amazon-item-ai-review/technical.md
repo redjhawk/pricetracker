@@ -1,7 +1,7 @@
 # Technical specification: Amazon item AI review and purchase goal
 
-Status: ready (issue #305); reload after a failed review request added (issue #371, see the last section)
-Functional specification: [functional.md](functional.md), FR-AMZ-ITEM-AIR-001–036 (specified, decisions D-1–D-8); amended rows FR-PURCHASE-GOAL-001, -008, FR-LBC-AIR-004, FR-AMZ-SRCH-DEL-005, FR-CLT-SET-014, FR-AMZ-HCHK-002
+Status: ready (issue #305); reload after a failed review request added (issue #371, see its section); main functional specification marked implemented (issue #370, documentation only, see the last section)
+Functional specification: [functional.md](functional.md), FR-AMZ-ITEM-AIR-001–036 (implemented, decisions D-1–D-8); FR-AMZ-ITEM-AIR-037–042 (issue #370, last section); amended rows FR-PURCHASE-GOAL-001, -008, FR-LBC-AIR-004, FR-AMZ-SRCH-DEL-005, FR-CLT-SET-014, FR-AMZ-HCHK-002
 Test cases: [testcases.md](../../changes/2026-11-24-0836-issue-305-purchase-goal-and-ai-review-is-also-avai/testcases.md), TC-001–029
 API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), section "Amazon item AI review and purchase goal (issue #305)"
 Companions: [LeBoncoin AI review technical](../leboncoin-ai-review/technical.md) (reused review machinery), [LeBoncoin purchase goal technical](../leboncoin-purchase-goal/technical.md), [Amazon request stop technical](../amazon-request-stop/technical.md) (gate and stop unchanged), [Claude token settings technical](../claude-token-settings/technical.md)
@@ -300,6 +300,71 @@ The behaviour is new (the reload after a failure does not exist on the base bran
 
 - A reload after every failure adds one GET per failed request: negligible.
 - A failed request whose item no longer exists (404 on the POST): the reload fails too and is silenced; the page keeps its content and shows the request's error as before.
+
+### Unresolved questions
+
+None.
+
+## Main functional specification marked implemented (issue #370, TS-AMZ-ITEM-AIR-016 to -019)
+
+Functional rows: FR-AMZ-ITEM-AIR-037 to FR-AMZ-ITEM-AIR-042. Test cases: `doc/changes/2026-12-25-0100-issue-370-mark-amazon-item-ai-review-305-as-implem/testcases.md`, TC-001–011 (numbered within issue #370; written below as TC-370-001–011 to tell them apart from the #305 cases and the #371 cases above). No use case (`no-use-cases.md`).
+
+### Tiers
+
+- Documentation only. Backend, frontend, API (`API_SPECIFICATION.md` stays as is), database, migrations, configuration: **not affected** (no behaviour change, FR-AMZ-ITEM-AIR-042). No data at risk and no irreversible step; rollback is reverting the commit.
+- Single component, no cross-component contract file.
+
+### Requirement mapping
+
+| Technical ID | Functional IDs | Technical solution | Files |
+| --- | --- | --- | --- |
+| TS-AMZ-ITEM-AIR-016 | FR-AMZ-ITEM-AIR-037 | In `doc/FUNCTIONAL_SPECIFICATIONS.md`, the heading `### 5.6a Amazon item AI review and purchase goal (specified, issue #305)` becomes `### 5.6a Amazon item AI review and purchase goal (implemented, issue #305)`. The section paragraph is not touched. | `doc/FUNCTIONAL_SPECIFICATIONS.md` |
+| TS-AMZ-ITEM-AIR-017 | FR-AMZ-ITEM-AIR-038 | The paragraph under "Item details page" (section 7) becomes exactly the text of FR-AMZ-ITEM-AIR-038: `Amazon items will too once issue #305 is implemented ([5.6a](#...-specified-issue-305))` is replaced by `Amazon items also show the purchase goal and their AI review section ([5.6a](#56a-amazon-item-ai-review-and-purchase-goal-implemented-issue-305))`. GitHub's anchor of the new heading: lower-case, parentheses and comma dropped, spaces to hyphens, giving `56a-amazon-item-ai-review-and-purchase-goal-implemented-issue-305`. | `doc/FUNCTIONAL_SPECIFICATIONS.md` |
+| TS-AMZ-ITEM-AIR-018 | FR-AMZ-ITEM-AIR-039, -040, -041 | Three further edits: the first word of the FR-43 requirement cell (section 8) `Specified (issue #305):` becomes `Implemented (issue #305):`; the whole bullet `- AI reviews of Amazon items (being added by issue #305, see [5.6a](...specified-issue-305)).` is removed from the Non-goals list (section 10), which removes the last link to the old anchor; in the section 15 row "Amazon item AI review and purchase goal", the status cell starts `implemented (issue #305);` instead of `specified (issue #305);` and `; FR-AMZ-ITEM-AIR-037–042 implemented (issue #370, documentation, no behaviour change)` is appended after the existing FR-AMZ-ITEM-AIR-035–036 entry, which stays as is. | `doc/FUNCTIONAL_SPECIFICATIONS.md` |
+| TS-AMZ-ITEM-AIR-019 | FR-AMZ-ITEM-AIR-042 | Nothing else changes. Not touched: the Claude token settings row (it keeps `FR-CLT-SET-014 specified (issue #305)`), other rows and sections, FR-AMZ-ITEM-AIR-001–036, the design sections of this file, `API_SPECIFICATION.md`, and everything outside `doc/`. The status line of `functional.md` already says implemented for #305, #371 and #370 and is not edited again. | none |
+
+Line numbers in the issue (176, 272, 356) have moved; the implementation locates the lines by their text, which is listed above. The four edits touch five lines in total (heading, paragraph, FR-43 row, removed bullet, section 15 row).
+
+### Files to change
+
+- `doc/FUNCTIONAL_SPECIFICATIONS.md` (implementation, development stage).
+- `internal/httpapi/main_spec_amazon_review_docs_test.go` (new, tests stage).
+- `doc/specifications/amazon-item-ai-review/technical.md` (this section) and, for the wording of FR-AMZ-ITEM-AIR-042 and TC-370-010 only, `functional.md` and the change's `testcases.md` (this stage).
+
+### Refactoring
+
+None.
+
+### Tests
+
+The test cases of the change name a Node script test (`scripts/*.test.mjs`), but `scripts/` is outside the paths the code stages may edit. The checks are therefore Go tests in package `httpapi`, in the same style as the document checks of issue #439 (`read_limit_wording_docs_test.go`): they read `../../doc/FUNCTIONAL_SPECIFICATIONS.md` and `../../doc/specifications/amazon-item-ai-review/functional.md` with `readDoc` and pick lines with the existing `linesStarting` / `oneLine` helpers (a table row is the line starting `| FR-43 |`, `| Claude token settings |`, `| Amazon item AI review and purchase goal |`). All tests go in the new file `internal/httpapi/main_spec_amazon_review_docs_test.go`, named `TestMainSpecAmazonReview_TC0NN_...`. They compare literals written in the functional specification, never computed from the document under test; the GitHub slug of TC-370-003 is written as a literal, with a small slug function applied to the heading that must give the same literal.
+
+| Test case | Test file and notes |
+| --- | --- |
+| TC-370-001 | The `###` headings of the main spec include exactly one line equal to `### 5.6a Amazon item AI review and purchase goal (implemented, issue #305)`; no heading contains `specified, issue #305`. |
+| TC-370-002 | The line starting `Shows item metadata, recent price detections` equals the FR-AMZ-ITEM-AIR-038 text and contains neither `will too` nor `once issue #305`. |
+| TC-370-003 | The anchor of the link `([5.6a](#...))` in that paragraph equals the literal `56a-amazon-item-ai-review-and-purchase-goal-implemented-issue-305` and equals the slug computed from the 5.6a heading (lower-case, characters other than letters, digits, spaces and hyphens dropped, spaces to hyphens), so the link resolves to an existing heading. |
+| TC-370-004 | The line starting `\| FR-43 \|` has a requirement cell starting `Implemented (issue #305):`, no `Specified (issue #305):`, still contains the links `specifications/amazon-item-ai-review/functional.md` and `FR-CLT-SET-014`, and ends with `\| Must \|`. |
+| TC-370-005 | The bullets of the Non-goals list (section 10, up to the next heading) equal a literal list of the other bullets in their order, and none contains `Amazon` together with `AI review`, or `issue #305`. The literal list is copied from the document before the edit (so the test fails today only because of the removed bullet). |
+| TC-370-006 | The whole main spec does not contain `#56a-amazon-item-ai-review-and-purchase-goal-specified-issue-305`. |
+| TC-370-007 | The section 15 row starts `\| Amazon item AI review and purchase goal \| [amazon-item-ai-review](specifications/amazon-item-ai-review/functional.md) \| implemented (issue #305);`, contains `FR-AMZ-ITEM-AIR-035–036 implemented (issue #371:`, ends with `; FR-AMZ-ITEM-AIR-037–042 implemented (issue #370, documentation, no behaviour change) \|` and contains no `specified (issue #305)`. |
+| TC-370-008 | The line of `functional.md` starting `Status:` contains `implemented (issue #305)`, `FR-AMZ-ITEM-AIR-035–036 implemented (issue #371)` and `FR-AMZ-ITEM-AIR-037–042 implemented (issue #370`. |
+| TC-370-009 | The section 15 row starting `\| Claude token settings \|` still contains `FR-CLT-SET-014 specified (issue #305)`. |
+| TC-370-010 | Not a Go test: a test cannot read the diff. The development stage checks that only `doc/` files changed and the pipeline's review compares the diff; the text of FR-AMZ-ITEM-AIR-001–036 is protected by the unchanged rows being referenced by the other tests of the repository. The Go checks above cover the lines that must not change (TC-370-005, -009). |
+| TC-370-011 | No new test: the existing suites run unchanged (`go vet ./...`, `go test ./...`). |
+
+### TDD note
+
+No manual step for the TDD red gate is needed. The main spec still has the old text on the base branch, so TC-370-001 to -007 fail until the implementation edits it (real red gate). TC-370-008 and -009 describe text already on the base branch (the `functional.md` status line is already written, the Claude token row must stay as is), so they can pass before the change: the tests stage proves them by fault injection (replace `implemented` by `specified` in the status line; change `FR-CLT-SET-014 specified` to `implemented`) and records it in `no-tests.md`. TC-370-010 and -011 need no new test file.
+
+### Manual steps for the owner
+
+None. No CI, script, dependency, `playwright.config.ts` or `vite.config.ts` change. Aligning other rows (for example the Claude token settings row, FR-CLT-SET-014) stays out of scope of #370, as FR-AMZ-ITEM-AIR-042 says; the owner may open a separate issue.
+
+### Risks
+
+- A wrong anchor would leave a dead link in section 7: TC-370-003 compares it with the computed slug of the heading.
+- An edit that reaches a neighbouring line would be silent in a document: TC-370-005 and -009 lock the neighbours they are most likely to disturb.
 
 ### Unresolved questions
 
