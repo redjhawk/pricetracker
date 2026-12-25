@@ -1,0 +1,10 @@
+[
+  {
+    "file": "doc/FUNCTIONAL_SPECIFICATIONS.md",
+    "line": 358,
+    "category": "refactor-pr",
+    "body": "Issue #289 asks only to reword UC-SECRET-007 and FR-SECRET-014 (\"Documentation only; keep the existing IDs\"). This row also changes the issue #286 status from \"FR-SECRET-014 specified (issue #286)\" to \"FR-SECRET-014 implemented (issue #286)\". That status fix belongs to #286, not to this request. It may well be accurate (TS-SECRET-017 lists code changes for #286), but it is an unrelated change. Suggested fix: keep \"FR-SECRET-014 specified (issue #286)\" and only append \"per-entry length rule clarified (issue #289)\", or move the status fix to its own maintenance change.",
+    "axis": "spec",
+    "id": "R1-01"
+  }
+]

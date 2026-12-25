@@ -11,8 +11,8 @@ import (
 const (
 	claudeLimitAPIFile       = "API_SPECIFICATION.md"
 	claudeLimitTechnicalFile = "doc/specifications/settings-secret-masking/technical.md"
-	// The 8192 sentence of "LeBoncoin session input" on the base branch.
-	claudeLimitSessionRule = "- `400 INVALID_SESSION` when the input is unusable: longer than 8192 characters and not whitespace only;"
+	// The 8192 sentence of "LeBoncoin session input", as issue #289 worded it (counted on the input as sent).
+	claudeLimitSessionRule = "- `400 INVALID_SESSION` when the input is unusable: longer than 8192 characters, counted on the input as sent with surrounding whitespace included, and not whitespace only;"
 )
 
 // claudeTokenValueBullet returns the `claudeToken.value` bullet of "Save settings".
