@@ -3,8 +3,8 @@
 **Primary actor:** Reader of the specification index (owner, maintainer or operator)
 **Supporting systems:** `doc/FUNCTIONAL_SPECIFICATIONS.md`, installation documentation
 **Trigger:** The reader looks up what FR-39 requires of the installation documentation for Amazon browser retrieval.
-**Origin:** Issue #381 (review comment R1-03 on #379): the FR-39 row listed the `response` field of the failure log line among the server's browser needs.
-**Covers:** FR-AMZ-BRET-010, FR-AMZ-BRET-011, FR-AMZ-BRET-012
+**Origin:** Issue #381 (review comment R1-03 on #379): the FR-39 row listed the `response` field of the failure log line among the server's browser needs. Issue #449: the last postcondition is aligned with FR-AMZ-BRET-012 (the documentation test is allowed outside `doc/`).
+**Covers:** FR-AMZ-BRET-010, FR-AMZ-BRET-011, FR-AMZ-BRET-012, FR-AMZ-BRET-013, FR-AMZ-BRET-014
 
 ## Preconditions
 
@@ -27,4 +27,4 @@
 
 - The FR-39 row contains `(issue #226), and shows the` and not `(issue #226) and the`; its priority is still `Must`.
 - The text of FR-AMZ-BRET-001 to 009 and the installation documentation are unchanged.
-- The application's behaviour and log lines are unchanged; the change's diff outside `doc/` is empty.
+- The application's behaviour and log lines are unchanged; outside `doc/`, the change's diff only adds the documentation test `internal/httpapi/main_spec_fr39_docs_test.go`.
