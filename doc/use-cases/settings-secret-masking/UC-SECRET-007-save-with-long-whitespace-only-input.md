@@ -24,6 +24,7 @@
 ## Alternatives and errors
 
 - **Long whitespace-only Claude input:** the Claude input holds more than 1024 spaces and no other character; the save succeeds without a "too long" message, T is unchanged and not verified again (FR-SECRET-014).
+- **Long whitespace around a Claude token:** see UC-SECRET-008 (FR-SECRET-015).
 - **Both inputs whitespace only:** Save changes nothing and closes the modal, as with both inputs empty (FR-SECRET-004).
 - **Whitespace-only LeBoncoin input with a new Claude token:** the token is verified and replaces T as in UC-SECRET-003; S is untouched (FR-SECRET-004, FR-SECRET-005).
 - **Session changed since the modal loaded:** S was renewed to Y after the modal opened; the save with the whitespace-only LeBoncoin input still succeeds without the "session changed" warning and the session stays Y (FR-SECRET-008).

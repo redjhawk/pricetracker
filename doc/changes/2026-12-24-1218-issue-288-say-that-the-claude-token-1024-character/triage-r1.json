@@ -1,0 +1,7 @@
+[
+  {"id": "R1-01", "blocking": true, "fix": "code", "reason": "functional.md:38 FR-SECRET-014 still says a non-empty input longer than the maximum is rejected, which contradicts FR-SECRET-015 and TC-001 for a padded Claude token; the issue's whole purpose is removing this ambiguity. UC-SECRET-007:31 has the same wording but use cases are outside the code stages' paths.", "followup": "none"},
+  {"id": "R1-02", "blocking": false, "reason": "Confirmed stray space before the comma in technical.md:259; cosmetic, does not change meaning.", "followup": "note", "todo": "Remove the space in \"whatever its length ,\" in `doc/specifications/settings-secret-masking/technical.md:259`."},
+  {"id": "R1-03", "blocking": false, "reason": "TC007 is redundant with TC005/TC006 but not wrong; it does not hide a defect.", "followup": "note", "todo": "Drop or scope `TestClaudeLimit_TC007_BothDocumentsKeepTheTrimmedLimitWording` in `internal/service/claude_limit_docs_test.go:86`; TC005/TC006 already cover it."},
+  {"id": "R1-04", "blocking": false, "reason": "For a documentation-only issue, pinning key wording is the deliverable's check; brittleness is a maintenance concern, not a defect.", "followup": "note", "todo": "Reduce the doc tests in `internal/service/claude_limit_docs_test.go` to key phrases rather than full sentences."},
+  {"id": "R1-05", "blocking": false, "reason": "Reviewer says it is fine absent a docs-check location; placement is a nit.", "followup": "none"}
+]
