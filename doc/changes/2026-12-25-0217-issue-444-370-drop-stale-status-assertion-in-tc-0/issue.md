@@ -10,3 +10,7 @@ Part of #443. From review finding R1-04 on #442 (`doc/changes/2026-12-25-0100-is
 
 ## Comments by trusted authors
 
+### redjhawk at 2026-12-25T19:12:33Z
+
+The failing checks came from master, not from this change: the race job timed out on full-cost password hashing and a test helper had a data race. Fixed by #451; the pull request branch is updated from master and its checks are running again. Resume the merge.
+
