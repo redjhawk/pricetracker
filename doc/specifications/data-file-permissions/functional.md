@@ -1,8 +1,8 @@
 # Functional specification: Data directory and database readable by the service user only
 
-Status: specified (issue #272); FR-DATA-PERM-008 is pending the answer to question 1 of the issue #272 change folder
+Status: specified (issue #272)
 Owner: functional specification agent
-User decision/reference: GitHub issue #272 ("Store: create the data directory and database files readable by the service user only").
+User decision/reference: GitHub issue #272 ("Store: create the data directory and database files readable by the service user only"); the owner's comment of 2026-12-25 answers question 1 with option a): when a mode cannot be set, the program does not start and its error names the path and its current mode, for the server, development mode and the `admin-password` command (FR-DATA-PERM-008, 010, 011).
 
 ## Purpose and scope
 
@@ -31,7 +31,9 @@ Terms:
 | FR-DATA-PERM-005 | A program start finds existing database files with a mode other than `0600` (for example `0644`, `0664`), owned by the service user. | Before the database is used, each existing database file's mode is set to `0600`. | With `pricefollower.sqlite`, `-wal` and `-shm` at `0644` (or `0664`), after a start `stat -c %a` prints `600` for each of them. |
 | FR-DATA-PERM-006 | Any start that applies FR-DATA-PERM-001 to 005. | The application starts and works as before: items, prices, users, sessions, Claude tokens and LeBoncoin sessions are unchanged, and the data directory and database files keep their owner and group. Contents of the data directory other than the database files keep their modes. | After upgrading an installation with a `0750` directory and `0644` database, the operator logs in as before and sees the same items and settings; `amazon-browser/` has the same mode as before the start; `stat -c %U:%G` of the directory and database files is unchanged. |
 | FR-DATA-PERM-007 | The data directory and database files are already owner-only. | Starting changes nothing and works as before. | Two consecutive starts both leave `700` and `600`; the application works. |
-| FR-DATA-PERM-008 | A mode required by FR-DATA-PERM-004 or 005 cannot be set (for example the data directory belongs to another account and the service user only has group write access, or the file system is read-only). | Pending: depends on question 1 (`doc/changes/2026-11-24-1201-issue-272-store-create-the-data-directory-and-data/questions.md`). | Pending. |
+| FR-DATA-PERM-008 | A start of the server, development mode or the `admin-password` command finds that a mode required by FR-DATA-PERM-004 or 005 cannot be set (for example the data directory belongs to another account and the service user only has group write access, or the file system is read-only). | The program does not start: it exits with a non-zero status before opening the database. The server and development mode do not serve any page or API request; the `admin-password` command prints no password and does not create or change the `admin` account. The data directory and database files are left as they were. | With a data directory owned by `root:<service group>` at `0770` and the service user able to write it, starting the server exits with a non-zero status and nothing answers on its port; running `admin-password` the same way exits with a non-zero status, prints no password, and a later login as `admin` with the earlier password still works (or the account still does not exist). |
+| FR-DATA-PERM-010 | FR-DATA-PERM-008 applies. | The error the program writes (to its log, or the terminal for the `admin-password` command) names the path whose mode could not be set (the data directory or the database file) and its current mode in octal. | In the FR-DATA-PERM-008 example, the error output contains the data directory's path and `0770`; with a `pricefollower.sqlite` owned by another account at `0644` in an owner-only data directory, it contains that file's path and `0644`. |
+| FR-DATA-PERM-011 | The operator reads the server setup section of `deploy/README.md`. | Instead of only requiring that the service user can write the data directory, it states that the data directory and database files must be owned by the service user, and that otherwise the program refuses to start with an error naming the path and its current mode. | The server setup section of `deploy/README.md` says the service user must own the data directory and that a start fails, naming the path and its mode, when the modes cannot be set. |
 | FR-DATA-PERM-009 | The operator reads the server setup section of `deploy/README.md`. | It states that the application creates the data directory with mode `0700` and the database files (`pricefollower.sqlite`, `-wal`, `-shm`) with mode `0600`, that it sets these modes on an existing data directory and database at each start, and that other accounts, including the service user's group, therefore cannot read them. | The server setup section of `deploy/README.md` contains `0700`, `0600` and the three database file names, and says the modes are applied at start-up. |
 
 ## States and corner cases
@@ -40,15 +42,17 @@ Terms:
 - **`admin-password` command and development mode:** they open the database like the server, so FR-DATA-PERM-001 to 007 apply to their data directory too.
 - **Missing companion files:** a `-wal` or `-shm` file absent at start-up is not created for this purpose; it gets its mode when the program creates it (FR-DATA-PERM-003).
 - **More restrictive modes:** a data directory or database file with a mode other than exactly `0700` / `0600` is set to exactly that mode, so the program can still read and write it.
-- No screen, message, setting or loading state of the application changes.
+- **Mode cannot be set:** the start fails (FR-DATA-PERM-008, 010). An installation whose data directory and database files already have exactly `0700` / `0600` needs no change, so this failure does not occur for it, whoever owns them (FR-DATA-PERM-007).
+- No screen, setting or loading state of the application changes; the only new message is the start-up error of FR-DATA-PERM-010.
 
 ## Acceptance criteria summary
 
 - A fresh installation has a `0700` data directory and `0600` database files, whatever the umask.
 - An existing installation's data directory and database files become `0700` and `0600` at the next start, with data, owner and group unchanged.
 - Other contents of the data directory keep their modes.
-- `deploy/README.md` documents the modes.
+- When a mode cannot be set, the server, development mode and the `admin-password` command refuse to start with an error naming the path and its current mode.
+- `deploy/README.md` documents the modes, the ownership the service user needs, and the start-up failure.
 
 ## Open questions
 
-1. Behaviour when a mode cannot be set at start-up (FR-DATA-PERM-008): see `doc/changes/2026-11-24-1201-issue-272-store-create-the-data-directory-and-data/questions.md`.
+None.

@@ -7,3 +7,7 @@
 
 ## Comments by trusted authors
 
+### redjhawk at 2026-12-25T23:37:49Z
+
+Respuesta a la pregunta 1: opción a). Si no se puede poner la carpeta de datos en `0700` o un fichero de la base de datos en `0600`, el programa no arranca: termina con un error que indica la ruta y sus permisos actuales. Vale para el servidor, el modo de desarrollo y el comando `admin-password`.
+
