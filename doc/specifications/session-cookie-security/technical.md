@@ -1,8 +1,8 @@
 # Technical specification: Secure session cookie behind an HTTPS reverse proxy
 
-Status: TS-COOKIE-001–005 implemented (issue #268); TS-COOKIE-006–008 implemented (issue #293, maintenance: no behaviour change)
-Functional specification: [functional.md](functional.md) (FR-COOKIE-001..009).
-Test cases: issue #268 [testcases.md](../../changes/2026-11-24-0159-issue-268-session-cookie-set-secure-when-the-appli/testcases.md) (TC-001..TC-011); issue #293 [testcases.md](../../changes/2026-11-24-0841-issue-293-restore-the-clientaddress-doc-comment-in/testcases.md) (TC-001..TC-004).
+Status: TS-COOKIE-001–005 implemented (issue #268); TS-COOKIE-006–008 implemented (issue #293, maintenance: no behaviour change); TS-COOKIE-009–011 implemented (issue #310, maintenance: no behaviour change)
+Functional specification: [functional.md](functional.md) (FR-COOKIE-001..012).
+Test cases: issue #268 [testcases.md](../../changes/2026-11-24-0159-issue-268-session-cookie-set-secure-when-the-appli/testcases.md) (TC-001..TC-011); issue #293 [testcases.md](../../changes/2026-11-24-0841-issue-293-restore-the-clientaddress-doc-comment-in/testcases.md) (TC-001..TC-004); issue #310 [testcases.md](../../changes/2026-12-24-1903-issue-310-align-the-session-cookie-security-status/testcases.md) (TC-001..TC-004).
 API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), section "Users and login", "Modes, session and access".
 
 ## Requirement mapping
@@ -17,6 +17,9 @@ API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), section "Users and l
 | TS-COOKIE-006 | FR-COOKIE-007 | The two `clientAddress` comment lines move, unchanged, to directly above `func clientAddress` (issue #293). | `internal/httpapi/auth.go` |
 | TS-COOKIE-007 | FR-COOKIE-008 | The comment block above `func secureRequest` keeps only its own two lines; one blank line separates the closing `}` of `secureRequest` from the `clientAddress` comment (issue #293). | `internal/httpapi/auth.go` |
 | TS-COOKIE-008 | FR-COOKIE-009 | No code line, other comment or other file outside `doc/` changes; no test file is added (proved by repository checks and the existing suites, issue #293). | none |
+| TS-COOKIE-009 | FR-COOKIE-010 | The status cell of the Session cookie security row of the specification index is replaced by the exact text of FR-COOKIE-010 (issue #310). | `doc/FUNCTIONAL_SPECIFICATIONS.md` |
+| TS-COOKIE-010 | FR-COOKIE-011 | Only that row's status cell changes (one line removed, one added); Subject and Functional specification cells and all other rows stay (issue #310). | `doc/FUNCTIONAL_SPECIFICATIONS.md` |
+| TS-COOKIE-011 | FR-COOKIE-012 | No file outside `doc/` changes and the text of FR-COOKIE-001–009 is kept; no test file is added (issue #310). | none |
 
 ## Backend
 
@@ -131,6 +134,50 @@ FR-COOKIE-009 allows no change outside `doc/` other than `auth.go`, so no test f
 ### Refactoring
 
 None (the move is the change itself).
+
+### Manual follow-ups
+
+None.
+
+## Issue #310: align the status in the specification index
+
+Documentation only: one index row and the status lines change; no behaviour changes.
+
+### Backend, API, frontend
+
+Not affected: no code, endpoint, cookie, error, schema or screen changes. `API_SPECIFICATION.md` is unchanged. No validation, persistence, migration or concurrency concern; nothing is deleted or hard to undo (a documentation revert restores the previous text).
+
+### Documentation edits (development stage)
+
+On the branch, the functional specification stage already put the row in its "specified" state, so the row reads `FR-COOKIE-001–006 implemented (issue #268); FR-COOKIE-007–009 implemented (issue #293, maintenance, no behaviour change); FR-COOKIE-010–012 specified (issue #310, maintenance, no behaviour change)`. The development stage:
+
+1. In `doc/FUNCTIONAL_SPECIFICATIONS.md`, Session cookie security row (the line starting `| Session cookie security |`), replaces only the status cell with the exact text of FR-COOKIE-010: `FR-COOKIE-001–006 implemented (issue #268); FR-COOKIE-007–009 implemented (issue #293, maintenance, no behaviour change); FR-COOKIE-010–012 implemented (issue #310, maintenance, no behaviour change)`. En dashes (`–`) as written; the `| Session cookie security | [session-cookie-security](specifications/session-cookie-security/functional.md) |` prefix is kept.
+2. In `functional.md`, changes the `Status:` line to `FR-COOKIE-001–006 implemented (issue #268); FR-COOKIE-007–009 implemented (issue #293, maintenance: no behaviour change); FR-COOKIE-010–012 implemented (issue #310, maintenance: no behaviour change)`.
+3. In this file, changes the `Status:` line so TS-COOKIE-009–011 read "implemented (issue #310, maintenance: no behaviour change)".
+4. Changes nothing else; in particular no other row of the index (some still say "specified (issue #NNN)"; aligning them is out of scope).
+
+Wording: FR-COOKIE-010 is the authority for the cell text. The `testcases.md` TC-001 quotes the cell without "maintenance," and with "specified" for FR-COOKIE-010–012; read it as the same check against the FR-COOKIE-010 text (states match `functional.md`: implemented once delivered).
+
+### Files to change
+
+- `doc/FUNCTIONAL_SPECIFICATIONS.md`: the Session cookie security row, status cell only.
+- `doc/specifications/session-cookie-security/functional.md`: `Status:` line.
+- `doc/specifications/session-cookie-security/technical.md`: `Status:` line.
+
+### Tests
+
+No test file is added or changed: the change is documentation only and cannot make a test go red, so the red gate has nothing to prove. The **tests stage** writes `<change folder>/no-tests.md` with that reason; the cases are proved as follows.
+
+| Test case | Proved by |
+| --- | --- |
+| TC-001 | Review of the row: the status cell equals the FR-COOKIE-010 text and matches the three states of the `Status:` line of `functional.md`; `grep -c 'Session cookie security.*specified' doc/FUNCTIONAL_SPECIFICATIONS.md` is `0` and `clientAddress` is absent from the row. |
+| TC-002 | `git diff --numstat master -- doc/FUNCTIONAL_SPECIFICATIONS.md` is `1 1`, the changed line being the Session cookie security row. |
+| TC-003 | `git diff --name-only master` lists only paths under `doc/`; the FR-COOKIE-001–009 text in `functional.md` is unchanged (`git diff master -- doc/specifications/session-cookie-security/functional.md` touches only the `Status:` line and the issue #310 content added by the specification stages). |
+| TC-004 | Gates `go vet ./...` and `go test ./...` (existing `TestSessionCookie_*` suites unchanged). |
+
+### Refactoring
+
+None.
 
 ### Manual follow-ups
 

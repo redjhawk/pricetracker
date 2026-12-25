@@ -55,6 +55,16 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-LOGIN-LIM-002 — Log in while another client is locked out for the same username](login-attempt-limits/UC-LOGIN-LIM-002-log-in-while-another-client-is-locked-out.md)
 - [UC-LOGIN-LIM-003 — Log in when too many password checks are waiting](login-attempt-limits/UC-LOGIN-LIM-003-log-in-when-too-many-password-checks-are-waiting.md)
 
+## Password hash cost
+
+- [UC-PWD-COST-001 — Set a password that is stored at the current hash cost](password-hash-cost/UC-PWD-COST-001-set-password-with-current-hash-cost.md)
+- [UC-PWD-COST-002 — Log in with an older hash after the upgrade](password-hash-cost/UC-PWD-COST-002-log-in-with-an-older-hash-after-the-upgrade.md)
+- [UC-PWD-COST-003 — Log in with a hash at or above the current cost](password-hash-cost/UC-PWD-COST-003-log-in-with-a-hash-at-or-above-the-current-cost.md)
+- [UC-PWD-COST-004 — A login that does not succeed leaves the stored hash unchanged](password-hash-cost/UC-PWD-COST-004-failed-login-leaves-the-stored-hash.md)
+- [UC-PWD-COST-005 — The operator resets the admin password while a login upgrades the hash](password-hash-cost/UC-PWD-COST-005-password-reset-while-a-login-upgrades-the-hash.md)
+- [UC-PWD-COST-006 — Log in when the hash upgrade cannot be stored](password-hash-cost/UC-PWD-COST-006-log-in-when-the-hash-upgrade-cannot-be-stored.md)
+- [UC-PWD-COST-007 — Log in while another login's hash upgrade is computed](password-hash-cost/UC-PWD-COST-007-log-in-while-a-hash-upgrade-is-computed.md)
+
 ## Session cookie security
 
 - [UC-COOKIE-001 — Log in through the HTTPS reverse proxy](session-cookie-security/UC-COOKIE-001-log-in-through-https-reverse-proxy.md)
@@ -67,6 +77,25 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-API-REQ-002 — Use the application's own pages behind the proxy and in development](api-request-checks/UC-API-REQ-002-use-own-pages-behind-proxy-and-in-development.md)
 - [UC-API-REQ-003 — Call the API from a script or tool](api-request-checks/UC-API-REQ-003-call-the-api-from-a-script.md)
 - [UC-API-REQ-004 — A page of another site submits the login](api-request-checks/UC-API-REQ-004-another-site-submits-the-login.md)
+
+## HTTP security headers
+
+- [UC-HTTP-SEC-001 — A page of another site tries to show the application in a frame](http-security-headers/UC-HTTP-SEC-001-another-site-tries-to-frame-the-application.md)
+- [UC-HTTP-SEC-002 — Use the application's pages with the content security policy](http-security-headers/UC-HTTP-SEC-002-use-the-application-pages-with-the-policy.md)
+- [UC-HTTP-SEC-003 — See item thumbnails from the accepted image hosts](http-security-headers/UC-HTTP-SEC-003-see-item-thumbnails-from-accepted-image-hosts.md)
+- [UC-HTTP-SEC-004 — Review an item whose stored thumbnail is on another host](http-security-headers/UC-HTTP-SEC-004-item-with-thumbnail-on-another-host.md)
+- [UC-HTTP-SEC-005 — Renew the LeBoncoin session with the content security policy in place](http-security-headers/UC-HTTP-SEC-005-renew-session-with-the-policy.md)
+- [UC-HTTP-SEC-006 — Check the security headers of a response](http-security-headers/UC-HTTP-SEC-006-check-the-security-headers-of-a-response.md)
+
+## HTTP server timeouts
+
+- [UC-HTTP-TMO-001 — A slow client's request with a body is dropped](http-server-timeouts/UC-HTTP-TMO-001-slow-client-request-is-dropped.md)
+- [UC-HTTP-TMO-002 — A slow client's request without a body is answered](http-server-timeouts/UC-HTTP-TMO-002-slow-client-request-without-body-is-answered.md)
+- [UC-HTTP-TMO-003 — A client that does not read its response is cut off](http-server-timeouts/UC-HTTP-TMO-003-slow-reader-response-is-cut-off.md)
+- [UC-HTTP-TMO-004 — A request with oversized headers is refused](http-server-timeouts/UC-HTTP-TMO-004-request-with-oversized-headers-is-refused.md)
+- [UC-HTTP-TMO-005 — Existing operations keep working under the limits](http-server-timeouts/UC-HTTP-TMO-005-existing-operations-keep-working.md)
+- [UC-HTTP-TMO-006 — Slow headers and idle connections are still closed](http-server-timeouts/UC-HTTP-TMO-006-slow-headers-and-idle-connections-are-closed.md)
+- [UC-HTTP-TMO-007 — Check the connection limits in the API contract](http-server-timeouts/UC-HTTP-TMO-007-check-the-limits-in-the-api-contract.md)
 
 ## Masked secrets in Settings
 
@@ -126,6 +155,7 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-AMZ-BRET-004 — Restart an Amazon item stopped by the retrieval errors](amazon-browser-retrieval/UC-AMZ-BRET-004-restart-amazon-item-stopped-by-retrieval-errors.md)
 - [UC-AMZ-BRET-005 — Use Google Chrome when a Chromium snap is installed](amazon-browser-retrieval/UC-AMZ-BRET-005-use-google-chrome-when-chromium-snap-is-installed.md)
 - [UC-AMZ-BRET-006 — Tell the cause from the returned page in a failed Amazon check's log line](amazon-browser-retrieval/UC-AMZ-BRET-006-read-response-field-of-failed-amazon-check.md)
+- [UC-AMZ-BRET-007 — Read the FR-39 summary in the specification index without taking the `response` field for a browser need](amazon-browser-retrieval/UC-AMZ-BRET-007-read-fr-39-summary-in-specification-index.md)
 
 ## Amazon thumbnail URLs
 

@@ -1,0 +1,50 @@
+[
+  {
+    "file": "internal/httpapi/main_spec_amazon_review_docs_test.go",
+    "line": 1,
+    "category": "spec",
+    "body": "FR-AMZ-ITEM-AIR-042 says \"the change's diff outside `doc/` is empty\", and TC-010 says \"the only changed paths are under `doc/`\". This pull request adds `internal/httpapi/main_spec_amazon_review_docs_test.go`, so the diff is not empty outside `doc/`. The technical specification chose Go tests because `scripts/` cannot be edited, but the functional text and TC-010 were not updated to match. The file is a test and changes no behaviour, so the intent of FR-AMZ-ITEM-AIR-042 (no application change) is met; only the literal wording is wrong. Suggested fix: reword FR-AMZ-ITEM-AIR-042 and TC-010 to say that outside `doc/` only the new document-check test file is added, with no production code change. Do not remove the tests.",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/httpapi/main_spec_amazon_review_docs_test.go",
+    "line": 20,
+    "category": "test",
+    "body": "factory-testing-rules: itemDetailsExpected pins an entire prose paragraph byte for byte, and TC-002 compares it with !=. Any harmless rewording of the paragraph breaks the test. Check the facts that matter instead: the 5.6a link is present, and 'will too' and 'once issue #305' are absent. TC-003 already checks the link.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "internal/httpapi/main_spec_amazon_review_docs_test.go",
+    "line": 122,
+    "category": "test",
+    "body": "TC-005 pins all seven non-goal bullets verbatim. The issue only removes the Amazon AI review bullet, so editing any unrelated non-goal later fails this test. Assert only that no bullet mentions Amazon AI reviews or issue #305. The loop at line 133 already does that.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "internal/httpapi/main_spec_amazon_review_docs_test.go",
+    "line": 183,
+    "category": "test",
+    "body": "TC-009 asserts that the Claude token settings row still says 'FR-CLT-SET-014 specified (issue #305)'. That locks a stale status in place. The test fails when another issue implements FR-CLT-SET-014 and updates the row correctly. It guards against this issue's own diff touching the row, which is the review's job and not a lasting regression test.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/httpapi/main_spec_amazon_review_docs_test.go",
+    "line": 205,
+    "category": "test",
+    "body": "TC-011 is named APIContractUnchanged but only checks that a heading string exists in API_SPECIFICATION.md. It does not check that the contract is unchanged. TC-010 and TC-011 are tautological for a docs-only change. Rename them to what they check, or drop them.",
+    "axis": "standards",
+    "id": "R1-05"
+  },
+  {
+    "file": "internal/httpapi/main_spec_amazon_review_docs_test.go",
+    "line": 29,
+    "category": "nit",
+    "body": "githubSlug compiles its regexp on every call. Hoist it to a package-level var. The seven path and anchor constants in the const block (lines 12-21) are mostly used once, so inline the single-use ones.",
+    "axis": "standards",
+    "id": "R1-06"
+  }
+]
