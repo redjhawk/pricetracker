@@ -1,8 +1,8 @@
 # Functional specification: Amazon item AI review and purchase goal
 
-Status: specified (issue #305); FR-AMZ-ITEM-AIR-035–036 implemented (issue #371)
+Status: implemented (issue #305); FR-AMZ-ITEM-AIR-035–036 implemented (issue #371); FR-AMZ-ITEM-AIR-037–042 implemented (issue #370, documentation, no behaviour change)
 Owner: functional specification agent
-User decision/reference: GitHub issue #305 "Purchase goal and AI review is also available on Amazon items" (2026-11-24) and the answers of redjhawk (2026-11-24, 2026-11-25), recorded below as D-1–D-8.
+User decision/reference: GitHub issue #305 "Purchase goal and AI review is also available on Amazon items" (2026-11-24) and the answers of redjhawk (2026-11-24, 2026-11-25), recorded below as D-1–D-8; GitHub issue #370 "Mark Amazon item AI review (#305) as implemented in the main functional specification", from review comment R1-02 on PR #368.
 
 ## Request
 
@@ -89,6 +89,17 @@ The details page shows the item as it was when the page loaded. Meanwhile, a sch
 | FR-AMZ-ITEM-AIR-035 | On an Amazon details page loaded while the item could be reviewed, the operator clicks **Refresh AI review**. Since the page loaded, the item has become stopped or has lost its current price, and the request is refused. | The page shows the refusal message as for any request that could not start, and reloads the item's details without the operator navigating away. When the item is stopped, the section then shows the FR-AMZ-ITEM-AIR-032 message. When it has no current price, the section shows the FR-AMZ-ITEM-AIR-033 message. In both cases **Refresh AI review** is no longer shown. The latest review and its history stay visible, and no review is pending. | Given a details page showing **Refresh AI review** for an item stopped after the page loaded: after a click, without leaving the page, the button is gone, the stopped message is shown, the earlier review is still shown and no progress indicator remains. The same holds with the no-current-price message for an item whose latest check became "price not found". |
 | FR-AMZ-ITEM-AIR-036 | A **Refresh AI review** request fails or is refused, for any reason, on the details page of an Amazon or LeBoncoin item. | The page shows the error of the failed request as before, and also reloads the item's details. The details page then shows the item's current state: AI review section, price, status and buttons. If that reload fails, the page keeps what it showed before and still shows the request's error, with no further error. | Given a LeBoncoin details page loaded while a Claude token was saved, and the token removed since then: after a click on **Refresh AI review**, the "Configure a Claude token in Settings" message is shown and the button is disabled, without leaving the page. When the request and then the reload both fail, the page keeps its earlier content and shows the request's error. |
 
+### Main functional specification marked implemented (issue #370, documentation, no behaviour change)
+
+Issue #305 is delivered, but the main functional specification (`doc/FUNCTIONAL_SPECIFICATIONS.md`) still presents Amazon item AI reviews as future work: its section 5.6a heading, FR-43 and its Subject specifications row say "specified", the Item details page paragraph says Amazon items will show the goal and review "once issue #305 is implemented", and the Non-goals list AI reviews of Amazon items. The document must say that the feature exists. Only the lines named below change.
+
+- **FR-AMZ-ITEM-AIR-037** The section 5.6a heading is exactly `### 5.6a Amazon item AI review and purchase goal (implemented, issue #305)`. The section's paragraph is unchanged. Check: the heading line equals that text; no heading of the document contains "specified, issue #305".
+- **FR-AMZ-ITEM-AIR-038** The paragraph under "Item details page" (section 7) is exactly `Shows item metadata, recent price detections, collection status, source listing, refresh action, and deletion action. LeBoncoin items also show the purchase goal and the AI review section; Amazon items also show the purchase goal and their AI review section ([5.6a](#56a-amazon-item-ai-review-and-purchase-goal-implemented-issue-305)).` Check: the paragraph equals that text; it does not contain "will too" or "once issue #305"; the link's anchor is the one GitHub gives the FR-AMZ-ITEM-AIR-037 heading, so the link opens section 5.6a.
+- **FR-AMZ-ITEM-AIR-039** The requirement cell of FR-43 (section 8) starts with `Implemented (issue #305):` instead of `Specified (issue #305):`; the rest of the cell, its links and its priority `Must` are unchanged. Check: the FR-43 row differs from before only by that first word.
+- **FR-AMZ-ITEM-AIR-040** The Non-goals for v1 list (section 10) no longer has the bullet `AI reviews of Amazon items (being added by issue #305, …)`; its other bullets, their text and their order are unchanged. Check: the list has no bullet mentioning Amazon AI reviews or issue #305; the document contains no link to `#56a-amazon-item-ai-review-and-purchase-goal-specified-issue-305`.
+- **FR-AMZ-ITEM-AIR-041** The status cell of the "Amazon item AI review and purchase goal" row of the Subject specifications table (section 15) starts with `implemented (issue #305);` instead of `specified (issue #305);`, keeps its FR-AMZ-ITEM-AIR-035–036 entry (issue #371) unchanged, and ends with `; FR-AMZ-ITEM-AIR-037–042 implemented (issue #370, documentation, no behaviour change)`. Its Subject and Functional specification cells are unchanged. Check: the row and the status line at the top of this file give "implemented" for issue #305, for FR-AMZ-ITEM-AIR-035–036 and for FR-AMZ-ITEM-AIR-037–042.
+- **FR-AMZ-ITEM-AIR-042** Nothing else changes. The diff of `doc/FUNCTIONAL_SPECIFICATIONS.md` changes only the lines of FR-AMZ-ITEM-AIR-037 to 041 (the removed non-goal bullet included). Other rows and sections stay as they are, including the Claude token settings row, which still lists FR-CLT-SET-014 as specified (issue #305); aligning other rows is out of scope of issue #370. The text of FR-AMZ-ITEM-AIR-001 to 036 and `technical.md` are unchanged, the change's diff outside `doc/` is empty, `go vet ./...` and `go test ./...` pass, and the operator observes no change in the application.
+
 ## States and corner cases
 
 - No review yet; pending; completed; failed with or without a previous review; no token; several reviews in history; review made at a price different from the current one (FR-AMZ-ITEM-AIR-023).
@@ -113,7 +124,7 @@ Once this subject is implemented:
 
 ## Open questions
 
-None. Q-1–Q-8 are answered (D-1–D-8).
+None. Q-1–Q-8 are answered (D-1–D-8). Issue #370 states the lines to change and the expected wording, and asks for documentation only.
 
 ## Traceability
 
