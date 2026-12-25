@@ -1,6 +1,6 @@
 # Functional specification: Amazon item AI review and purchase goal
 
-Status: implemented (issue #305); FR-AMZ-ITEM-AIR-035–036 implemented (issue #371); FR-AMZ-ITEM-AIR-037–042 implemented (issue #370, documentation, no behaviour change); FR-AMZ-ITEM-AIR-043 specified (issue #444, tests only, no behaviour change)
+Status: implemented (issue #305); FR-AMZ-ITEM-AIR-035–036 implemented (issue #371); FR-AMZ-ITEM-AIR-037–042 implemented (issue #370, documentation, no behaviour change); FR-AMZ-ITEM-AIR-043 implemented (issue #444, tests only, no behaviour change)
 Owner: functional specification agent
 User decision/reference: GitHub issue #305 "Purchase goal and AI review is also available on Amazon items" (2026-11-24) and the answers of redjhawk (2026-11-24, 2026-11-25), recorded below as D-1–D-8; GitHub issue #370 "Mark Amazon item AI review (#305) as implemented in the main functional specification", from review comment R1-02 on PR #368; GitHub issue #444 "Drop stale-status assertion in TC-009 of Amazon review docs test", from review finding R1-04 on #442.
 
