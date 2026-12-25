@@ -1,8 +1,8 @@
 # Functional specification: Amazon item AI review and purchase goal
 
-Status: implemented (issue #305); FR-AMZ-ITEM-AIR-035–036 implemented (issue #371); FR-AMZ-ITEM-AIR-037–042 implemented (issue #370, documentation, no behaviour change)
+Status: implemented (issue #305); FR-AMZ-ITEM-AIR-035–036 implemented (issue #371); FR-AMZ-ITEM-AIR-037–042 implemented (issue #370, documentation, no behaviour change); FR-AMZ-ITEM-AIR-043 specified (issue #444, tests only, no behaviour change)
 Owner: functional specification agent
-User decision/reference: GitHub issue #305 "Purchase goal and AI review is also available on Amazon items" (2026-11-24) and the answers of redjhawk (2026-11-24, 2026-11-25), recorded below as D-1–D-8; GitHub issue #370 "Mark Amazon item AI review (#305) as implemented in the main functional specification", from review comment R1-02 on PR #368.
+User decision/reference: GitHub issue #305 "Purchase goal and AI review is also available on Amazon items" (2026-11-24) and the answers of redjhawk (2026-11-24, 2026-11-25), recorded below as D-1–D-8; GitHub issue #370 "Mark Amazon item AI review (#305) as implemented in the main functional specification", from review comment R1-02 on PR #368; GitHub issue #444 "Drop stale-status assertion in TC-009 of Amazon review docs test", from review finding R1-04 on #442.
 
 ## Request
 
@@ -98,7 +98,13 @@ Issue #305 is delivered, but the main functional specification (`doc/FUNCTIONAL_
 - **FR-AMZ-ITEM-AIR-039** The requirement cell of FR-43 (section 8) starts with `Implemented (issue #305):` instead of `Specified (issue #305):`; the rest of the cell, its links and its priority `Must` are unchanged. Check: the FR-43 row differs from before only by that first word.
 - **FR-AMZ-ITEM-AIR-040** The Non-goals for v1 list (section 10) no longer has the bullet `AI reviews of Amazon items (being added by issue #305, …)`; its other bullets, their text and their order are unchanged. Check: the list has no bullet mentioning Amazon AI reviews or issue #305; the document contains no link to `#56a-amazon-item-ai-review-and-purchase-goal-specified-issue-305`.
 - **FR-AMZ-ITEM-AIR-041** The status cell of the "Amazon item AI review and purchase goal" row of the Subject specifications table (section 15) starts with `implemented (issue #305);` instead of `specified (issue #305);`, keeps its FR-AMZ-ITEM-AIR-035–036 entry (issue #371) unchanged, and ends with `; FR-AMZ-ITEM-AIR-037–042 implemented (issue #370, documentation, no behaviour change)`. Its Subject and Functional specification cells are unchanged. Check: the row and the status line at the top of this file give "implemented" for issue #305, for FR-AMZ-ITEM-AIR-035–036 and for FR-AMZ-ITEM-AIR-037–042.
-- **FR-AMZ-ITEM-AIR-042** Nothing else changes. The diff of `doc/FUNCTIONAL_SPECIFICATIONS.md` changes only the lines of FR-AMZ-ITEM-AIR-037 to 041 (the removed non-goal bullet included). Other rows and sections stay as they are, including the Claude token settings row, which still lists FR-CLT-SET-014 as specified (issue #305); aligning other rows is out of scope of issue #370. The text of FR-AMZ-ITEM-AIR-001 to 036 and the design sections of `technical.md` are unchanged (`technical.md` only gains its section for issue #370), outside `doc/` the change only adds the test file `internal/httpapi/main_spec_amazon_review_docs_test.go` that checks these lines, with no production code change, `go vet ./...` and `go test ./...` pass, and the operator observes no change in the application.
+- **FR-AMZ-ITEM-AIR-042** Nothing else changes. The diff of `doc/FUNCTIONAL_SPECIFICATIONS.md` changes only the lines of FR-AMZ-ITEM-AIR-037 to 041 (the removed non-goal bullet included). Other rows and sections, including the Claude token settings row, are left as the change found them; aligning other rows is out of scope of issue #370. Their later status belongs to their own subjects (FR-AMZ-ITEM-AIR-043). The text of FR-AMZ-ITEM-AIR-001 to 036 and the design sections of `technical.md` are unchanged (`technical.md` only gains its section for issue #370), outside `doc/` the change only adds the test file `internal/httpapi/main_spec_amazon_review_docs_test.go` that checks these lines, with no production code change, `go vet ./...` and `go test ./...` pass, and the operator observes no change in the application.
+
+### Checks of issue #370 do not freeze other rows (issue #444, tests only, no behaviour change)
+
+The automated checks of FR-AMZ-ITEM-AIR-037 to 042 required the Claude token settings row of the Subject specifications table to keep saying `FR-CLT-SET-014 specified (issue #305)`. A later change that correctly marks FR-CLT-SET-014 implemented in that row would then fail them.
+
+- **FR-AMZ-ITEM-AIR-043** The automated checks of FR-AMZ-ITEM-AIR-037 to 042 require no particular status for rows of the Subject specifications table (section 15) other than the "Amazon item AI review and purchase goal" row. In particular they pass whether the Claude token settings row lists FR-CLT-SET-014 as specified or as implemented, and they no longer contain a check that this row says `FR-CLT-SET-014 specified (issue #305)`. Their other checks are unchanged. Apart from this specification, no document text changes (the Subject specifications row keeps the ending required by FR-AMZ-ITEM-AIR-041) and no production code changes; `go vet ./...` and `go test ./...` pass, and the operator observes no change in the application. Check: with the Claude token settings row's `FR-CLT-SET-014 specified (issue #305)` replaced by `FR-CLT-SET-014 implemented (issue #305)`, the checks of FR-AMZ-ITEM-AIR-037 to 042 still pass; with the current text they pass too.
 
 ## States and corner cases
 
@@ -124,7 +130,7 @@ Once this subject is implemented:
 
 ## Open questions
 
-None. Q-1–Q-8 are answered (D-1–D-8). Issue #370 states the lines to change and the expected wording, and asks for documentation only.
+None. Q-1–Q-8 are answered (D-1–D-8). Issue #370 states the lines to change and the expected wording, and asks for documentation only. Issue #444 asks only to drop the check that freezes the Claude token settings row.
 
 ## Traceability
 
