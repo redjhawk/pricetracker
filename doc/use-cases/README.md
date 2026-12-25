@@ -57,6 +57,13 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-SECRET-006 — Follow the operator guide to renew or remove the session](settings-secret-masking/UC-SECRET-006-follow-operator-guide-for-settings-secrets.md)
 - [UC-SECRET-007 — Save with a long whitespace-only input](settings-secret-masking/UC-SECRET-007-save-with-long-whitespace-only-input.md)
 
+## Data directory and database file permissions
+
+- [UC-DATA-PERM-001 — Install the server with a private data directory](data-file-permissions/UC-DATA-PERM-001-install-server-with-private-data-directory.md)
+- [UC-DATA-PERM-002 — Upgrade an existing installation with a readable data directory](data-file-permissions/UC-DATA-PERM-002-upgrade-existing-installation.md)
+- [UC-DATA-PERM-003 — Server refuses to start when the data modes cannot be set](data-file-permissions/UC-DATA-PERM-003-server-refuses-to-start-when-modes-cannot-be-set.md)
+- [UC-DATA-PERM-004 — `admin-password` command refuses to run when the data modes cannot be set](data-file-permissions/UC-DATA-PERM-004-admin-password-command-refuses-when-modes-cannot-be-set.md)
+
 ## Price collection
 
 - [UC-PC-01 — Collect and record prices](price-collection/UC-PC-01-collect-and-record-prices.md)
