@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { InlineLoading, InlineNotification, Modal, TextInput } from "@carbon/react";
-import { goalToSave, noGoalChoice, usePurchaseGoals, type GoalChoice } from "../purchaseGoalChoice";
+import { goalOverLimit, goalToSave, noGoalChoice, usePurchaseGoals, type GoalChoice } from "../purchaseGoalChoice";
 import PurchaseGoalChoice from "./PurchaseGoalChoice";
 
 interface Props {
@@ -24,7 +24,10 @@ export default function AddItemModal({ open, onClose, onAdded }: Props) {
     onClose();
   }
 
+  const overLimit = goalOverLimit(goals.state, choice);
+
   async function submit() {
+    if (submitting || overLimit) return;
     if (!url.trim()) {
       setError("Enter an Amazon or LeBoncoin listing URL.");
       return;
@@ -49,7 +52,7 @@ export default function AddItemModal({ open, onClose, onAdded }: Props) {
       modalHeading="Add tracked item"
       primaryButtonText={submitting ? "Adding item…" : "Add item"}
       secondaryButtonText="Cancel"
-      primaryButtonDisabled={submitting}
+      primaryButtonDisabled={submitting || overLimit}
       onRequestSubmit={() => void submit()}
       onRequestClose={close}
       size="sm"

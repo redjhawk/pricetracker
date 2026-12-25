@@ -1,6 +1,6 @@
 # Functional specification: LeBoncoin purchase goal
 
-Status: ready; FR-PURCHASE-GOAL-010–017 specified (issue #412: goal length limit), superseding FR-PURCHASE-GOAL-007
+Status: ready; FR-PURCHASE-GOAL-010–017 implemented (issue #412: goal length limit), superseding FR-PURCHASE-GOAL-007
 Owner: functional specification agent
 User decision/reference: GitHub issue #10 (2026-10-04) and the user's answers in the issue comment, recorded as D-1–D-7 in the [change index](../../changes/2026-10-04-0946-issue-10-leboncoin-purchase-goal/index.md). Extends [LeBoncoin AI review](../leboncoin-ai-review/functional.md). Goal length limit: GitHub issue #412 (from issue #271), 2026-12-25.
 
