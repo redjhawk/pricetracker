@@ -585,7 +585,7 @@ Agent-defined per AGENTS.md for [LeBoncoin purchase goal](doc/specifications/leb
 
 ### Item response change
 
-All item responses (list, add, details) add `purchaseGoal`: string, `""` when no goal is set; always `""` for Amazon items (superseded by issue #305: Amazon items have goals too). Leading/trailing whitespace is trimmed; no maximum length is enforced. Review objects do not include the goal.
+All item responses (list, add, details) add `purchaseGoal`: string, `""` when no goal is set; always `""` for Amazon items (superseded by issue #305: Amazon items have goals too). Leading/trailing whitespace is trimmed; no maximum length is enforced (superseded by issue #412: at most 3 lines and 300 characters, see "Purchase goal limit (issue #412)"). Review objects do not include the goal.
 
 ### Add an item change
 
@@ -639,6 +639,35 @@ GET /api/v1/purchase-goals
 | --- | --- | --- | --- |
 | 405 | `METHOD_NOT_ALLOWED` | Method other than GET (`Allow: GET`) | "This method is not allowed for the route." |
 | 500 | `INTERNAL_ERROR` | Storage failure | "The server could not complete the request." |
+
+### Purchase goal limit (issue #412)
+
+Agent-defined for [LeBoncoin purchase goal technical](doc/specifications/leboncoin-purchase-goal/technical.md) (TS-PURCHASE-GOAL-011–018). Supersedes "no maximum length is enforced" above. Applies to LeBoncoin and Amazon items, for `POST /api/v1/items` and `PUT /api/v1/items/{id}/purchase-goal`.
+
+- Rule: the goal, after leading and trailing whitespace is removed (as `purchaseGoal` is stored), has at most 3 lines and at most 300 characters. An empty goal (clearing, or nothing) is always accepted.
+- Lines: parts separated by a line break, which is `\n`, `\r` or `\r\n` (one break); an empty line counts. A goal without a break has 1 line.
+- Characters: Unicode code points of the trimmed goal, including spaces and line breaks (`\r\n` is two). An emoji is one; a letter with an accent is one.
+- Refusal: `400 INVALID_PURCHASE_GOAL`, message `The purchase goal must have at most 3 lines and 300 characters.`, body `{ "error": { "code": "INVALID_PURCHASE_GOAL", "message": "The purchase goal must have at most 3 lines and 300 characters." } }`. Nothing changes: `POST` adds no item and starts no price check or review; `PUT` keeps the stored goal and starts no review. For `POST`, an invalid or unsupported URL keeps its own error (`400 INVALID_URL`, `422 UNSUPPORTED_LISTING`), and the goal is checked before the duplicate check (`409 ITEM_ALREADY_TRACKED`). For `PUT`, an unknown item is still `404 ITEM_NOT_FOUND`.
+- Goals saved before the limit: kept as stored, never cut. They are returned in full in item responses and in `GET /api/v1/purchase-goals`, and sent in full in AI reviews. `PUT` with a goal equal (after trimming) to the stored one answers `200` with `changed: false`, even when it is above the limit; a different goal must be within the limit.
+- Body limit: unchanged (1 MiB, `413 REQUEST_TOO_LARGE`); a goal above the limit but within 1 MiB gets `400 INVALID_PURCHASE_GOAL`.
+- Compatibility: requests with a goal within the limit are unaffected; no other response changes.
+
+Examples:
+
+```text
+POST /api/v1/items   {"url":"https://www.leboncoin.fr/ad/informatique/123456789","purchaseGoal":"<301 characters>"}
+400 {"error":{"code":"INVALID_PURCHASE_GOAL","message":"The purchase goal must have at most 3 lines and 300 characters."}}
+
+PUT /api/v1/items/{id}/purchase-goal   {"purchaseGoal":"a\nb\nc\nd"}
+400 {"error":{"code":"INVALID_PURCHASE_GOAL","message":"The purchase goal must have at most 3 lines and 300 characters."}}
+
+PUT /api/v1/items/{id}/purchase-goal   {"purchaseGoal":"a\nb\nc"}
+200 {"purchaseGoal":"a\nb\nc","changed":true,"reviewStarted":true}
+```
+
+| Status | `code` | When | Example `message` |
+| --- | --- | --- | --- |
+| 400 | `INVALID_PURCHASE_GOAL` | Goal above 3 lines or 300 characters | "The purchase goal must have at most 3 lines and 300 characters." |
 
 ## Users and login (phase 1, 2026-10-04)
 
