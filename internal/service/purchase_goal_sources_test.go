@@ -47,7 +47,7 @@ func TestPurchaseGoalSources_TC024_NoClientComparatorCopy(t *testing.T) {
 	}
 }
 
-// TC-025: the goal choice technical specification describes the FR-GOAL-CHOICE-021 placement.
+// TC-025: the goal choice technical specification describes the FR-GOAL-CHOICE-024 placement.
 func TestPurchaseGoalSources_TC025_TechnicalSpecificationWording(t *testing.T) {
 	text := readSource(t, filepath.Join("..", "..", "doc", "specifications", "purchase-goal-choice", "technical.md"))
 	oldPhrase := "mirror of the server" + " comparator"

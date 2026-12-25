@@ -26,7 +26,7 @@ Message M = `The purchase goal must have at most 3 lines and 300 characters.` He
 
 | TC | Covers | Level | Given / When / Then | Corner cases |
 |---|---|---|---|---|
-| TC-011 | FR-PURCHASE-GOAL-015, FR-GOAL-CHOICE-026 | e2e | Given the add-item form with no existing goals (free-text field); Then the goal field's helper text is exactly H1. Given existing goals (drop-down), the "Goal text" field helper reads exactly H2. | Both modes of the add-item form. |
+| TC-011 | FR-PURCHASE-GOAL-015, FR-GOAL-CHOICE-029 | e2e | Given the add-item form with no existing goals (free-text field); Then the goal field's helper text is exactly H1. Given existing goals (drop-down), the "Goal text" field helper reads exactly H2. | Both modes of the add-item form. |
 | TC-012 | FR-PURCHASE-GOAL-015, -016 | e2e | Given LeBoncoin and Amazon details pages (with and without existing goals); Then the goal field shows H1 (free text) or H2 (drop-down) while within the limit. | Both item kinds. |
 | TC-013 | FR-PURCHASE-GOAL-016, -010 | e2e | Given the add-item form with a valid URL; When 301 chars are pasted; Then the field is invalid and shows M instead of the helper, all 301 chars are kept, **Add item** is disabled and clicking sends no `POST`. When one character is deleted; Then M disappears, H1 returns, **Add item** is enabled and sends `POST` with the 300 chars. | Fourth line typed with the keyboard (Enter ×3) → invalid; removing it → valid; Enter key in the form does not submit while invalid; 300 chars + trailing line break is valid; emoji count as one. |
 | TC-014 | FR-PURCHASE-GOAL-016, -013, FR-GOAL-CHOICE-010 | e2e | Given a details page with goal `old`; When the text becomes 4 lines; Then field invalid with M, text kept, **Save goal** disabled, no `PUT`. When shortened to 3 lines; Then M gone and **Save goal** enabled; click sends the `PUT` with the goal. | LeBoncoin and Amazon; identical to stored goal keeps **Save goal** disabled; with drop-down, "New goal" selected text and an existing goal option edited. |
@@ -39,14 +39,14 @@ Message M = `The purchase goal must have at most 3 lines and 300 characters.` He
 
 | TC | Covers | Level | Given / When / Then | Corner cases |
 |---|---|---|---|---|
-| TC-019 | FR-GOAL-CHOICE-022, -020, -026 | integration (`internal/service/purchase_goal_choice_test.go`) | Given items with goals `zoom`, `écran`, `dessin`, `ecran`, `Œuvre`, `ordinateur`; When the existing goals are listed; Then exactly `dessin`, `ecran`, `écran`, `Œuvre`, `ordinateur`, `zoom` (literal; byte order `dessin, ecran, ordinateur, zoom, écran, Œuvre` would fail). | Same via `GET /api/v1/purchase-goals`; case and accent ties by exact text. Documented as a corner case of the existing-goals order. |
-| TC-020 | FR-GOAL-CHOICE-021, -020, -026 | unit (`withGoal`) | Given server list `["dessin","ecran","écran","Œuvre","zoom"]` and goal `ordinateur`; Then `["dessin","ecran","écran","Œuvre","ordinateur","zoom"]`. List `["dessin","ecran","Œuvre","ordinateur","zoom"]` and goal `écran` → `["dessin","ecran","écran","Œuvre","ordinateur","zoom"]`. List `["browsing","gaming"]`, goal `Gaming` → `["browsing","Gaming","gaming"]`. | Goal already in the list, empty goal → list unchanged; goal after all → appended; empty list; the input list is not mutated. |
-| TC-021 | FR-GOAL-CHOICE-021, -026 | e2e | Given a details page whose item goal is missing from the loaded list `["browsing","gaming"]` with goal `Gaming`; Then options are "No goal", "browsing", "Gaming", "gaming", "New goal". | "No goal" first and "New goal" last. |
-| TC-022 | FR-GOAL-CHOICE-023, -026 | e2e (in a spec run by `playwright.config.ts`, e.g. `tests/leboncoin-purchase-goal.spec.ts`, so that it is not skipped) | Given an item without a goal and `GET /api/v1/purchase-goals` empty (free text); When `Office` is typed and the polled `GET /api/v1/items/:id` then returns goal `Gaming`; Then the drop-down appears showing "New goal", "Goal text" reads `Office`, and **Save goal** sends `PUT` with `purchaseGoal: "Office"`. | Fails if typing keeps "No goal" selected. |
-| TC-023 | FR-GOAL-CHOICE-024, -026 | unit (`usePurchaseGoals` hook) | Given a mocked `listPurchaseGoals`; Then: first load fails → `failed` and free-text; reload fails → goals kept and no loading indicator; reload succeeds → new goals without loading indicator; an older request resolving after a newer one is ignored; an answer after unmount is ignored. | Out-of-order answers. |
-| TC-024 | FR-GOAL-CHOICE-024, -020, -025 | unit (source check, Node/Go test or script test) | Given the sources; Then `listPurchaseGoals(` appears once in `src/purchaseGoalChoice.ts`, the outdated-answer comparison once, `baseLetters` and `compareGoals` are absent from `src`. | |
-| TC-025 | FR-GOAL-CHOICE-025 | unit (documentation check) | Given `doc/specifications/purchase-goal-choice/technical.md`; Then it does not contain `mirror of the server comparator`, and the `withGoal` text describes FR-GOAL-CHOICE-021 placement. | |
-| TC-026 | FR-GOAL-CHOICE-026, -020 | e2e + integration | Given the existing suites (`go test ./...`, `npx playwright test` including `tests/leboncoin-purchase-goal.spec.ts`); Then they pass unchanged; existing examples of FR-GOAL-CHOICE-005, -006, -016 keep their options and order. | |
+| TC-019 | FR-GOAL-CHOICE-025, -023, -029 | integration (`internal/service/purchase_goal_choice_test.go`) | Given items with goals `zoom`, `écran`, `dessin`, `ecran`, `Œuvre`, `ordinateur`; When the existing goals are listed; Then exactly `dessin`, `ecran`, `écran`, `Œuvre`, `ordinateur`, `zoom` (literal; byte order `dessin, ecran, ordinateur, zoom, écran, Œuvre` would fail). | Same via `GET /api/v1/purchase-goals`; case and accent ties by exact text. Documented as a corner case of the existing-goals order. |
+| TC-020 | FR-GOAL-CHOICE-024, -023, -029 | unit (`withGoal`) | Given server list `["dessin","ecran","écran","Œuvre","zoom"]` and goal `ordinateur`; Then `["dessin","ecran","écran","Œuvre","ordinateur","zoom"]`. List `["dessin","ecran","Œuvre","ordinateur","zoom"]` and goal `écran` → `["dessin","ecran","écran","Œuvre","ordinateur","zoom"]`. List `["browsing","gaming"]`, goal `Gaming` → `["browsing","Gaming","gaming"]`. | Goal already in the list, empty goal → list unchanged; goal after all → appended; empty list; the input list is not mutated. |
+| TC-021 | FR-GOAL-CHOICE-024, -029 | e2e | Given a details page whose item goal is missing from the loaded list `["browsing","gaming"]` with goal `Gaming`; Then options are "No goal", "browsing", "Gaming", "gaming", "New goal". | "No goal" first and "New goal" last. |
+| TC-022 | FR-GOAL-CHOICE-026, -029 | e2e (in a spec run by `playwright.config.ts`, e.g. `tests/leboncoin-purchase-goal.spec.ts`, so that it is not skipped) | Given an item without a goal and `GET /api/v1/purchase-goals` empty (free text); When `Office` is typed and the polled `GET /api/v1/items/:id` then returns goal `Gaming`; Then the drop-down appears showing "New goal", "Goal text" reads `Office`, and **Save goal** sends `PUT` with `purchaseGoal: "Office"`. | Fails if typing keeps "No goal" selected. |
+| TC-023 | FR-GOAL-CHOICE-027, -029 | unit (`usePurchaseGoals` hook) | Given a mocked `listPurchaseGoals`; Then: first load fails → `failed` and free-text; reload fails → goals kept and no loading indicator; reload succeeds → new goals without loading indicator; an older request resolving after a newer one is ignored; an answer after unmount is ignored. | Out-of-order answers. |
+| TC-024 | FR-GOAL-CHOICE-027, -023, -028 | unit (source check, Node/Go test or script test) | Given the sources; Then `listPurchaseGoals(` appears once in `src/purchaseGoalChoice.ts`, the outdated-answer comparison once, `baseLetters` and `compareGoals` are absent from `src`. | |
+| TC-025 | FR-GOAL-CHOICE-028 | unit (documentation check) | Given `doc/specifications/purchase-goal-choice/technical.md`; Then it does not contain `mirror of the server comparator`, and the `withGoal` text describes FR-GOAL-CHOICE-024 placement. | |
+| TC-026 | FR-GOAL-CHOICE-029, -023 | e2e + integration | Given the existing suites (`go test ./...`, `npx playwright test` including `tests/leboncoin-purchase-goal.spec.ts`); Then they pass unchanged; existing examples of FR-GOAL-CHOICE-005, -006, -016 keep their options and order. | |
 
 ## Coverage
 
@@ -60,12 +60,12 @@ Message M = `The purchase goal must have at most 3 lines and 300 characters.` He
 - FR-PURCHASE-GOAL-015: TC-011, TC-012
 - FR-PURCHASE-GOAL-016: TC-012, TC-013, TC-014, TC-015, TC-016
 - FR-PURCHASE-GOAL-017: TC-017, TC-018
-- FR-GOAL-CHOICE-020: TC-019, TC-020, TC-024, TC-026
-- FR-GOAL-CHOICE-021: TC-020, TC-021
-- FR-GOAL-CHOICE-022: TC-019
-- FR-GOAL-CHOICE-023: TC-022
-- FR-GOAL-CHOICE-024: TC-023, TC-024
-- FR-GOAL-CHOICE-025: TC-024, TC-025
-- FR-GOAL-CHOICE-026: TC-019, TC-020, TC-021, TC-022, TC-023, TC-026
+- FR-GOAL-CHOICE-023: TC-019, TC-020, TC-024, TC-026
+- FR-GOAL-CHOICE-024: TC-020, TC-021
+- FR-GOAL-CHOICE-025: TC-019
+- FR-GOAL-CHOICE-026: TC-022
+- FR-GOAL-CHOICE-027: TC-023, TC-024
+- FR-GOAL-CHOICE-028: TC-024, TC-025
+- FR-GOAL-CHOICE-029: TC-019, TC-020, TC-021, TC-022, TC-023, TC-026
 
 Use cases: UC-GOAL-LIM-001 (TC-011, -013, -016, -017), UC-GOAL-LIM-002 (TC-012, -014, -018), UC-GOAL-LIM-003 (TC-007–009, -015, -016), UC-GOAL-LIM-004 (TC-001, -003, -005, -006), UC-GOAL-CHOICE-009 (TC-020–022), UC-AMZ-ITEM-AIR-001/002 (TC-004, -006, -012).

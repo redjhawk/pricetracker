@@ -37,7 +37,7 @@ export function goalOverLimit(goals: GoalsState, choice: GoalChoice): boolean {
 }
 
 // Case and accents ignored, "œ" read as "oe". The client holds no copy of the server
-// comparator (FR-GOAL-CHOICE-020, issue #332 merged into #412).
+// comparator (FR-GOAL-CHOICE-023, issue #332 merged into #412).
 const baseCollator = new Intl.Collator("en", { sensitivity: "base" });
 
 function comesAfter(goal: string, other: string): boolean {
@@ -57,7 +57,7 @@ export function usePurchaseGoals(active: boolean): { state: GoalsState; reload: 
   const [state, setState] = useState<GoalsState>({ status: "loading" });
   const latest = useRef(0);
 
-  // load is the single loading path (FR-GOAL-CHOICE-024, issue #328 merged into #412); it
+  // load is the single loading path (FR-GOAL-CHOICE-027, issue #328 merged into #412); it
   // ignores answers after a newer request or after active became false.
   const load = useCallback((setFailedOnError: boolean) => {
     const request = ++latest.current;
