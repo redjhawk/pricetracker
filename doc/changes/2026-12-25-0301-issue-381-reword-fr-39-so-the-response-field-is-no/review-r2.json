@@ -1,0 +1,10 @@
+[
+  {
+    "file": "doc/specifications/amazon-browser-retrieval/functional.md",
+    "line": 49,
+    "category": "spec",
+    "body": "Blocking finding R1-01 is only partly fixed. Its triage asked to align \"FR-AMZ-BRET-012, TC-006 and the UC-AMZ-BRET-007 postcondition\" with the diff. FR-AMZ-BRET-012 (this line) and TC-006 in testcases.md now allow the added test `internal/httpapi/main_spec_fr39_docs_test.go`. But `doc/use-cases/amazon-browser-retrieval/UC-AMZ-BRET-007-read-fr-39-summary-in-specification-index.md:30` still says \"the change's diff outside `doc/` is empty\". The use case covers FR-AMZ-BRET-012, so it now contradicts the requirement, and this PR still fails the use case's stated postcondition. Suggested fix: reword that postcondition to match FR-AMZ-BRET-012, e.g. \"outside `doc/`, the change's diff only adds the documentation test `internal/httpapi/main_spec_fr39_docs_test.go`\". `doc/use-cases/**` is not in the code stages' editable paths, so the use-case stage may have to make this edit.",
+    "axis": "spec",
+    "id": "R2-01"
+  }
+]
