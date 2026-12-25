@@ -1,0 +1,4 @@
+[
+  {"id": "R2-01", "blocking": false, "reason": "A wording mismatch in the change folder's working notes (TC-011 'no new Go test'). The delivered test file is correctly declared in FR-042, TC-010 and TS-019, so no requirement or behaviour is affected.", "followup": "note", "todo": "TC-011 in `testcases.md:17` and TC-370-011 in `technical.md` say 'no new test'. Reword them to mention the added `internal/httpapi/main_spec_amazon_review_docs_test.go`."},
+  {"id": "R2-02", "blocking": false, "reason": "Duplicates R2-01. It is the same wording inconsistency in the change notes.", "followup": "none"}
+]

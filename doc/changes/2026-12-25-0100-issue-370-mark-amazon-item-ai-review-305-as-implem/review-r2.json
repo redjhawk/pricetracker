@@ -1,0 +1,18 @@
+[
+  {
+    "file": "doc/changes/2026-12-25-0100-issue-370-mark-amazon-item-ai-review-305-as-implem/testcases.md",
+    "line": 17,
+    "category": "spec",
+    "body": "The R1-01 fix makes FR-AMZ-ITEM-AIR-042, TC-010 and TS-AMZ-ITEM-AIR-019 say that the change adds the test file `internal/httpapi/main_spec_amazon_review_docs_test.go`. But TC-011 on this line still says 'Existing suites only; no new Go test.', and TC-370-011 in technical.md still says 'No new test'. Both contradict the delivered diff, which adds a 210-line Go test file. That is the same mismatch between spec and delivery that R1-01 was about, so the fix is only partial. Suggested fix: change the TC-011 note to 'Existing suites plus the new main_spec_amazon_review_docs_test.go; no production code change', and make the same change to TC-370-011 in technical.md.",
+    "axis": "spec",
+    "id": "R2-01"
+  },
+  {
+    "file": "doc/changes/2026-12-25-0100-issue-370-mark-amazon-item-ai-review-305-as-implem/testcases.md",
+    "line": 16,
+    "category": "nit",
+    "body": "The TC-010 fix leaves TC-011 on the next line saying 'Existing suites only; no new Go test', and technical.md TC-370-011 says 'No new test'. Both now contradict the added Go test file. Reword them (for example 'no new test beyond the docs test file') so the specs stay consistent.",
+    "axis": "standards",
+    "id": "R2-02"
+  }
+]
