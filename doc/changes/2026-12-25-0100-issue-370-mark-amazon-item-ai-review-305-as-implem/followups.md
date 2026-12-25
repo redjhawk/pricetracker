@@ -36,3 +36,7 @@ Issue: https://github.com/redjhawk/pricetracker/issues/444
 **Problem:** `githubSlug` (`internal/httpapi/main_spec_amazon_review_docs_test.go:29`) compiles its regexp per call; single-use constants at lines 12-21.
 
 **Suggested work:** hoist the regexp to a package var and inline single-use constants.
+
+## R2-01 TC-011 in `testcases.md:17` and TC-370-011 in `technical.md` say 'no new test'. Reword the
+
+TC-011 in `testcases.md:17` and TC-370-011 in `technical.md` say 'no new test'. Reword them to mention the added `internal/httpapi/main_spec_amazon_review_docs_test.go`.
