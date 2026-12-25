@@ -1,0 +1,42 @@
+[
+  {
+    "file": "internal/httpapi/password_hash_cost_test.go",
+    "line": 191,
+    "category": "test",
+    "body": "TC-005 says \"Given `bob` with a 100000 hash, an open session S1 and an item ... bob's items and settings are equal to before\" (FR-PWD-COST-009: \"their items and settings are unchanged\"). The test never creates an item for bob, so `itemsBefore` is the empty list. The items comparison would still pass if the upgrade deleted or reassigned bob's items. Fix: create an item for bob through the API with `firstSession` before the hash is reseeded at line 194, then check that the same item is still listed after the upgrading login.",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/service/auth.go",
+    "line": 175,
+    "category": "simplify",
+    "body": "newPasswordHash duplicates HashPassword (newSalt + pbkdf2 + formatPasswordHash with passwordIterations); only the slot handling differs. Consider one shared helper taking a key function or a 'slot already held' flag, or a hashWith(password, keyFn) helper, so the hash recipe (16-byte salt, 32-byte key, cost) lives in one place.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "internal/service/auth.go",
+    "line": 157,
+    "category": "readability",
+    "body": "parsePasswordHash returns four values including an ok flag (data clump: iterations, salt, key). A small struct (e.g. passwordHash{iterations, salt, key}) with a parse function returning (passwordHash, bool) would also let formatPasswordHash be a method and shorten checkPassword's signature.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "internal/service/auth.go",
+    "line": 216,
+    "category": "readability",
+    "body": "checkPassword now both verifies and computes a replacement hash and returns (bool, string, error); the empty string meaning 'no upgrade' is implicit. A named result or a small result struct would make the contract clearer and keep the function to one job.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/service/service.go",
+    "line": 69,
+    "category": "nit",
+    "body": "Two new test hooks (beforeHashUpgrade, beforeHashUpgradeStore) plus Options fields add production surface only for tests. The existing beforePasswordCheck hook sets the precedent, so acceptable, but check both are needed (the store hook covers the race with a concurrent reset).",
+    "axis": "standards",
+    "id": "R1-05"
+  }
+]

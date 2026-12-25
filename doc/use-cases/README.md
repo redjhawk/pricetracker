@@ -22,6 +22,17 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-IM-01 — Add a listing](item-management/UC-IM-01-add-listing.md)
 - [UC-IM-02 — Delete a tracked item](item-management/UC-IM-02-delete-tracked-item.md)
 
+## Purchase goal choice
+
+- [UC-GOAL-CHOICE-001 — Add a LeBoncoin item with an existing purchase goal](purchase-goal-choice/UC-GOAL-CHOICE-001-add-leboncoin-item-with-existing-goal.md)
+- [UC-GOAL-CHOICE-002 — Add a LeBoncoin item with a new purchase goal when no existing goal fits](purchase-goal-choice/UC-GOAL-CHOICE-002-add-leboncoin-item-with-new-goal.md)
+- [UC-GOAL-CHOICE-003 — Enter a purchase goal when no existing goal is available](purchase-goal-choice/UC-GOAL-CHOICE-003-enter-first-goal-without-existing-goals.md)
+- [UC-GOAL-CHOICE-004 — Change an item's purchase goal on its details page](purchase-goal-choice/UC-GOAL-CHOICE-004-change-goal-on-details-page.md)
+- [UC-GOAL-CHOICE-005 — Adapt a goal used by several items for one item only](purchase-goal-choice/UC-GOAL-CHOICE-005-adapt-shared-goal-text-for-one-item.md)
+- [UC-GOAL-CHOICE-006 — A goal leaves the list once no item uses it](purchase-goal-choice/UC-GOAL-CHOICE-006-goal-leaves-list-when-no-item-uses-it.md)
+- [UC-GOAL-CHOICE-007 — Add an Amazon item while a goal is chosen](purchase-goal-choice/UC-GOAL-CHOICE-007-add-amazon-item-with-goal-chosen.md)
+- [UC-GOAL-CHOICE-008 — View the goal of an item shared by another user](purchase-goal-choice/UC-GOAL-CHOICE-008-view-goal-of-shared-item.md)
+
 ## Responsive layout
 
 - [UC-RL-01 — Use the full screen width on every page below desktop width](responsive-layout/UC-RL-01-use-full-width-on-every-page-below-desktop.md)
@@ -30,6 +41,9 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 ## Application header menu
 
 - [UC-APP-MENU-001 — Close the header menu with Escape right after opening it](app-header-menu/UC-APP-MENU-001-close-menu-with-escape-right-after-opening.md)
+- [UC-APP-MENU-002 — Open Settings with ArrowDown right after opening the header menu](app-header-menu/UC-APP-MENU-002-open-settings-with-arrowdown-right-after-opening.md)
+- [UC-APP-MENU-003 — Focus the last menu entry with ArrowUp right after opening the header menu](app-header-menu/UC-APP-MENU-003-focus-last-entry-with-arrowup-right-after-opening.md)
+- [UC-APP-MENU-004 — Close Settings with one Escape and return focus to the header menu control](app-header-menu/UC-APP-MENU-004-close-settings-with-one-escape-and-return-focus-to-menu-control.md)
 
 ## Application information
 
@@ -41,11 +55,47 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-LOGIN-LIM-002 — Log in while another client is locked out for the same username](login-attempt-limits/UC-LOGIN-LIM-002-log-in-while-another-client-is-locked-out.md)
 - [UC-LOGIN-LIM-003 — Log in when too many password checks are waiting](login-attempt-limits/UC-LOGIN-LIM-003-log-in-when-too-many-password-checks-are-waiting.md)
 
+## Password hash cost
+
+- [UC-PWD-COST-001 — Set a password that is stored at the current hash cost](password-hash-cost/UC-PWD-COST-001-set-password-with-current-hash-cost.md)
+- [UC-PWD-COST-002 — Log in with an older hash after the upgrade](password-hash-cost/UC-PWD-COST-002-log-in-with-an-older-hash-after-the-upgrade.md)
+- [UC-PWD-COST-003 — Log in with a hash at or above the current cost](password-hash-cost/UC-PWD-COST-003-log-in-with-a-hash-at-or-above-the-current-cost.md)
+- [UC-PWD-COST-004 — A login that does not succeed leaves the stored hash unchanged](password-hash-cost/UC-PWD-COST-004-failed-login-leaves-the-stored-hash.md)
+- [UC-PWD-COST-005 — The operator resets the admin password while a login upgrades the hash](password-hash-cost/UC-PWD-COST-005-password-reset-while-a-login-upgrades-the-hash.md)
+- [UC-PWD-COST-006 — Log in when the hash upgrade cannot be stored](password-hash-cost/UC-PWD-COST-006-log-in-when-the-hash-upgrade-cannot-be-stored.md)
+- [UC-PWD-COST-007 — Log in while another login's hash upgrade is computed](password-hash-cost/UC-PWD-COST-007-log-in-while-a-hash-upgrade-is-computed.md)
+
 ## Session cookie security
 
 - [UC-COOKIE-001 — Log in through the HTTPS reverse proxy](session-cookie-security/UC-COOKIE-001-log-in-through-https-reverse-proxy.md)
 - [UC-COOKIE-002 — Log in over plain HTTP in development](session-cookie-security/UC-COOKIE-002-log-in-over-plain-http-in-development.md)
 - [UC-COOKIE-003 — Log out behind the HTTPS proxy or over plain HTTP](session-cookie-security/UC-COOKIE-003-log-out-behind-proxy-or-over-plain-http.md)
+
+## API request checks
+
+- [UC-API-REQ-001 — A page of another site tries to change data through the visitor's browser](api-request-checks/UC-API-REQ-001-another-site-tries-to-change-data.md)
+- [UC-API-REQ-002 — Use the application's own pages behind the proxy and in development](api-request-checks/UC-API-REQ-002-use-own-pages-behind-proxy-and-in-development.md)
+- [UC-API-REQ-003 — Call the API from a script or tool](api-request-checks/UC-API-REQ-003-call-the-api-from-a-script.md)
+- [UC-API-REQ-004 — A page of another site submits the login](api-request-checks/UC-API-REQ-004-another-site-submits-the-login.md)
+
+## HTTP security headers
+
+- [UC-HTTP-SEC-001 — A page of another site tries to show the application in a frame](http-security-headers/UC-HTTP-SEC-001-another-site-tries-to-frame-the-application.md)
+- [UC-HTTP-SEC-002 — Use the application's pages with the content security policy](http-security-headers/UC-HTTP-SEC-002-use-the-application-pages-with-the-policy.md)
+- [UC-HTTP-SEC-003 — See item thumbnails from the accepted image hosts](http-security-headers/UC-HTTP-SEC-003-see-item-thumbnails-from-accepted-image-hosts.md)
+- [UC-HTTP-SEC-004 — Review an item whose stored thumbnail is on another host](http-security-headers/UC-HTTP-SEC-004-item-with-thumbnail-on-another-host.md)
+- [UC-HTTP-SEC-005 — Renew the LeBoncoin session with the content security policy in place](http-security-headers/UC-HTTP-SEC-005-renew-session-with-the-policy.md)
+- [UC-HTTP-SEC-006 — Check the security headers of a response](http-security-headers/UC-HTTP-SEC-006-check-the-security-headers-of-a-response.md)
+
+## HTTP server timeouts
+
+- [UC-HTTP-TMO-001 — A slow client's request with a body is dropped](http-server-timeouts/UC-HTTP-TMO-001-slow-client-request-is-dropped.md)
+- [UC-HTTP-TMO-002 — A slow client's request without a body is answered](http-server-timeouts/UC-HTTP-TMO-002-slow-client-request-without-body-is-answered.md)
+- [UC-HTTP-TMO-003 — A client that does not read its response is cut off](http-server-timeouts/UC-HTTP-TMO-003-slow-reader-response-is-cut-off.md)
+- [UC-HTTP-TMO-004 — A request with oversized headers is refused](http-server-timeouts/UC-HTTP-TMO-004-request-with-oversized-headers-is-refused.md)
+- [UC-HTTP-TMO-005 — Existing operations keep working under the limits](http-server-timeouts/UC-HTTP-TMO-005-existing-operations-keep-working.md)
+- [UC-HTTP-TMO-006 — Slow headers and idle connections are still closed](http-server-timeouts/UC-HTTP-TMO-006-slow-headers-and-idle-connections-are-closed.md)
+- [UC-HTTP-TMO-007 — Check the connection limits in the API contract](http-server-timeouts/UC-HTTP-TMO-007-check-the-limits-in-the-api-contract.md)
 
 ## Masked secrets in Settings
 
@@ -56,6 +106,24 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-SECRET-005 — Change the LeBoncoin session after it changed since Settings opened](settings-secret-masking/UC-SECRET-005-change-session-after-it-changed-since-opening.md)
 - [UC-SECRET-006 — Follow the operator guide to renew or remove the session](settings-secret-masking/UC-SECRET-006-follow-operator-guide-for-settings-secrets.md)
 - [UC-SECRET-007 — Save with a long whitespace-only input](settings-secret-masking/UC-SECRET-007-save-with-long-whitespace-only-input.md)
+- [UC-SECRET-008 — Save a Claude token pasted with surrounding whitespace](settings-secret-masking/UC-SECRET-008-save-claude-token-pasted-with-surrounding-whitespace.md)
+
+## LeBoncoin session renewal
+
+- [UC-LBC-REN-001 — Renew a rejected session with the server browser](leboncoin-session-renewal/UC-LBC-REN-001-renew-rejected-session-with-server-browser.md)
+- [UC-LBC-REN-002 — Renew the session when LeBoncoin shows no verification](leboncoin-session-renewal/UC-LBC-REN-002-renew-session-without-verification.md)
+- [UC-LBC-REN-003 — No renewal is offered while the session works](leboncoin-session-renewal/UC-LBC-REN-003-no-renewal-offered-when-session-works.md)
+- [UC-LBC-REN-004 — Cancel a renewal](leboncoin-session-renewal/UC-LBC-REN-004-cancel-renewal.md)
+- [UC-LBC-REN-005 — A renewal reaches its time limit](leboncoin-session-renewal/UC-LBC-REN-005-renewal-time-limit-reached.md)
+- [UC-LBC-REN-006 — A renewal fails](leboncoin-session-renewal/UC-LBC-REN-006-renewal-fails.md)
+- [UC-LBC-REN-007 — Start a renewal from another tab or device](leboncoin-session-renewal/UC-LBC-REN-007-renewal-started-elsewhere.md)
+- [UC-LBC-REN-008 — Renew one's own session in protected mode](leboncoin-session-renewal/UC-LBC-REN-008-renew-own-session-in-protected-mode.md)
+- [UC-LBC-REN-009 — Leave the page during a renewal](leboncoin-session-renewal/UC-LBC-REN-009-leave-page-during-renewal.md)
+- [UC-LBC-REN-010 — LeBoncoin shows a block page without a verification](leboncoin-session-renewal/UC-LBC-REN-010-block-page-without-verification.md)
+- [UC-LBC-REN-011 — Renew the session on a phone or with keyboard and assistive technology](leboncoin-session-renewal/UC-LBC-REN-011-renew-session-on-phone-or-with-keyboard.md)
+- [UC-LBC-REN-012 — Paste a session instead of renewing](leboncoin-session-renewal/UC-LBC-REN-012-paste-session-instead-of-renewing.md)
+- [UC-LBC-REN-013 — Follow the operator guide to renew the session](leboncoin-session-renewal/UC-LBC-REN-013-follow-operator-guide-to-renew-session.md)
+- [UC-LBC-REN-014 — Save in a Settings modal opened before a renewal](leboncoin-session-renewal/UC-LBC-REN-014-renew-session-while-settings-open-elsewhere.md)
 
 ## Data directory and database file permissions
 
@@ -79,6 +147,7 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-AMZ-HCHK-006 — Unavailable listing page the browser does not open sends no used-offer request](amazon-human-checks/UC-AMZ-HCHK-006-unavailable-listing-page-the-browser-does-not-open-sends-no-used-offer-request.md)
 - [UC-AMZ-HCHK-007 — Amazon answer offered as a file download is not saved on the server's disk](amazon-human-checks/UC-AMZ-HCHK-007-amazon-answer-offered-as-download-is-not-saved.md)
 - [UC-AMZ-HCHK-008 — Interrupted Amazon check leaves no downloaded answer on the server's disk](amazon-human-checks/UC-AMZ-HCHK-008-interrupted-amazon-check-leaves-no-downloaded-answer.md)
+- [UC-AMZ-HCHK-009 — Failed browser cache clearing is logged without the reason it was started](amazon-human-checks/UC-AMZ-HCHK-009-failed-cache-clearing-logged-without-its-reason.md)
 
 ## Amazon browser profile recovery
 
@@ -92,9 +161,27 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-AMZ-BRET-003 — Install or update the server so that Amazon checks work](amazon-browser-retrieval/UC-AMZ-BRET-003-install-server-for-amazon-checks.md)
 - [UC-AMZ-BRET-004 — Restart an Amazon item stopped by the retrieval errors](amazon-browser-retrieval/UC-AMZ-BRET-004-restart-amazon-item-stopped-by-retrieval-errors.md)
 - [UC-AMZ-BRET-005 — Use Google Chrome when a Chromium snap is installed](amazon-browser-retrieval/UC-AMZ-BRET-005-use-google-chrome-when-chromium-snap-is-installed.md)
+- [UC-AMZ-BRET-006 — Tell the cause from the returned page in a failed Amazon check's log line](amazon-browser-retrieval/UC-AMZ-BRET-006-read-response-field-of-failed-amazon-check.md)
+- [UC-AMZ-BRET-007 — Read the FR-39 summary in the specification index without taking the `response` field for a browser need](amazon-browser-retrieval/UC-AMZ-BRET-007-read-fr-39-summary-in-specification-index.md)
 
 ## Amazon thumbnail URLs
 
 - [UC-AMZ-THUMB-001 — Add an Amazon item whose page offers an Amazon image over HTTPS](amazon-thumbnail-urls/UC-AMZ-THUMB-001-add-amazon-item-with-amazon-image.md)
 - [UC-AMZ-THUMB-002 — Add an Amazon item whose page offers no accepted Amazon image](amazon-thumbnail-urls/UC-AMZ-THUMB-002-add-amazon-item-without-accepted-image.md)
 - [UC-AMZ-THUMB-003 — Re-check an Amazon item that already has a thumbnail](amazon-thumbnail-urls/UC-AMZ-THUMB-003-recheck-amazon-item-with-stored-thumbnail.md)
+
+## Amazon item AI review and purchase goal
+
+- [UC-AMZ-ITEM-AIR-001 — Add an Amazon item with a purchase goal](amazon-item-ai-review/UC-AMZ-ITEM-AIR-001-add-amazon-item-with-purchase-goal.md)
+- [UC-AMZ-ITEM-AIR-002 — Edit the purchase goal of an Amazon item](amazon-item-ai-review/UC-AMZ-ITEM-AIR-002-edit-amazon-item-purchase-goal.md)
+- [UC-AMZ-ITEM-AIR-003 — Request an AI review of an Amazon item](amazon-item-ai-review/UC-AMZ-ITEM-AIR-003-request-ai-review-of-amazon-item.md)
+- [UC-AMZ-ITEM-AIR-004 — An AI review of an Amazon item fails](amazon-item-ai-review/UC-AMZ-ITEM-AIR-004-amazon-ai-review-fails.md)
+- [UC-AMZ-ITEM-AIR-005 — Open an Amazon item when no Claude token is saved](amazon-item-ai-review/UC-AMZ-ITEM-AIR-005-amazon-item-without-claude-token.md)
+- [UC-AMZ-ITEM-AIR-006 — See the AI review of a stopped Amazon item](amazon-item-ai-review/UC-AMZ-ITEM-AIR-006-ai-review-of-stopped-amazon-item.md)
+- [UC-AMZ-ITEM-AIR-007 — See the AI review of an Amazon item without a current price](amazon-item-ai-review/UC-AMZ-ITEM-AIR-007-ai-review-of-amazon-item-without-current-price.md)
+- [UC-AMZ-ITEM-AIR-008 — An Amazon check records the customer rating](amazon-item-ai-review/UC-AMZ-ITEM-AIR-008-amazon-check-records-customer-rating.md)
+- [UC-AMZ-ITEM-AIR-009 — Get the first AI review of an Amazon item tracked before the upgrade](amazon-item-ai-review/UC-AMZ-ITEM-AIR-009-first-ai-review-of-amazon-item-tracked-before-upgrade.md)
+- [UC-AMZ-ITEM-AIR-010 — Read an Amazon review after the price changed](amazon-item-ai-review/UC-AMZ-ITEM-AIR-010-review-stays-after-price-change.md)
+- [UC-AMZ-ITEM-AIR-011 — Delete a reviewed Amazon item](amazon-item-ai-review/UC-AMZ-ITEM-AIR-011-delete-reviewed-amazon-item.md)
+- [UC-AMZ-ITEM-AIR-012 — Request an AI review from an out-of-date Amazon details page](amazon-item-ai-review/UC-AMZ-ITEM-AIR-012-refresh-ai-review-on-out-of-date-amazon-details-page.md)
+- [UC-AMZ-ITEM-AIR-013 — See the item's current state after a failed AI review request](amazon-item-ai-review/UC-AMZ-ITEM-AIR-013-details-reload-after-failed-ai-review-request.md)

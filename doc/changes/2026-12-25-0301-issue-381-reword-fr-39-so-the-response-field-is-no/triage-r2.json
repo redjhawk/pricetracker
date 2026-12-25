@@ -1,0 +1,12 @@
+[
+  {
+    "id": "R2-01",
+    "blocking": false,
+    "reason": "Confirmed: UC-AMZ-BRET-007 line 30 still says the diff outside doc/ is empty, while FR-AMZ-BRET-012 and TC-006 now allow the added documentation test. The application's behaviour is unchanged and the requirement and tests agree; only the use-case wording lags, and doc/use-cases/** is outside the code stages' editable paths, so returning it to development cannot fix it.",
+    "followup": "issue",
+    "consequence": "The use case contradicts FR-AMZ-BRET-012, so later stages that check changes against UC-AMZ-BRET-007 will report a postcondition failure that is not real.",
+    "kind": "documentation",
+    "title": "Align UC-AMZ-BRET-007 postcondition with FR-AMZ-BRET-012",
+    "todo": "**Problem:** `doc/use-cases/amazon-browser-retrieval/UC-AMZ-BRET-007-read-fr-39-summary-in-specification-index.md:30` says \"the change's diff outside `doc/` is empty\", but FR-AMZ-BRET-012 and TC-006 allow the documentation test `internal/httpapi/main_spec_fr39_docs_test.go`.\n\n**Work:** reword the postcondition to match FR-AMZ-BRET-012, e.g. \"outside `doc/`, the change's diff only adds the documentation test `internal/httpapi/main_spec_fr39_docs_test.go`\"."
+  }
+]

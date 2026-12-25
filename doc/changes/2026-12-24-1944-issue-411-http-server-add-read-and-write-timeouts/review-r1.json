@@ -1,0 +1,50 @@
+[
+  {
+    "file": "API_SPECIFICATION.md",
+    "line": 24,
+    "category": "spec",
+    "body": "FR-HTTP-TMO-009 asks the contract to state \"the header size limit with its value\". The contract says: \"Header size limit: 32 KiB (32768 bytes, request line included). A request whose header block is larger is refused with `431`\". That is not what the server does. net/http reads up to `MaxHeaderBytes + 4096` bytes before it refuses (`initialReadLimitSize` in net/http/server.go, the \"bufio slop\"). So a header block between 32 KiB and about 36 KiB is accepted, even though the contract says it is refused. FR-HTTP-TMO-004 still holds: 16 KiB is accepted, 1 MiB is refused, and the limit is below 1 MiB. Only the stated value is wrong. No test covers this range: TC-006 sends 1 MiB and TC-007 sends 16 KiB. Suggested fix: change the contract to say that header blocks above about 36 KiB (32 KiB plus the library's 4 KiB read margin) are refused and blocks up to 32 KiB are always accepted, or drop the exact-byte claim. The comment on `maxHeaderBytes` in `internal/httpapi/http_server.go` should give the same meaning.",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "API_SPECIFICATION.md",
+    "line": 22,
+    "category": "spec",
+    "body": "The contract says: \"Request read limit: 15 s, counted from the start of the request. A request ... whose body is not completely received within 15 s is dropped\". The glossary and the terms of FR-HTTP-TMO-001 also count from the start of the request. The implementation does not. `abortSlowBodies` in `internal/httpapi/http_server.go` sets a new 15 s read deadline when the headers arrive (technical.md TS-HTTP-TMO-001, step 3). A client that takes 4 s to send its headers can therefore send its body until about 19 s and the request is carried out, while the contract says it is dropped after 15 s. The acceptance window of FR-HTTP-TMO-001 (a close between 15 s and 20 s) is still met, so the behaviour is acceptable. The contract text, which API clients rely on, is not precise. Suggested fix: write that the body must be completely received within 15 s of the received request headers, so a whole request is bounded by 20 s (5 s for headers plus 15 s for the body). The glossary entry should match.",
+    "axis": "spec",
+    "id": "R1-02"
+  },
+  {
+    "file": "internal/httpapi/http_server_docs_test.go",
+    "line": 65,
+    "category": "test",
+    "body": "factory-testing-rules: these tests grep source comments, markdown docs and other test files (TC-015 asserts phrases in a code comment, TC-017 checks technical.md against test source, TC-018 checks the change folder's testcases.md). They verify wording, not behaviour, couple to implementation text and break on any rewording; TC-015 also passes vacuously when http.ErrAbortHandler is absent. Drop them or reduce them to a behavioural check (the goroutine rule is already covered by the abort test).",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "internal/httpapi/http_server_docs_test.go",
+    "line": 108,
+    "category": "test",
+    "body": "The test reads doc/changes/*-issue-411-*/testcases.md, a transient change-folder artifact. It fails once the folder is archived or renamed. Remove this dependency.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/service/service.go",
+    "line": 95,
+    "category": "readability",
+    "body": "Test-only seam in production code: Options.ClaudeURL plus claude.NewClientWithURL and the 'if options.ClaudeURL != \"\"' branch in NewWithOptions. It matches the existing 'for tests only' Options fields, so this is low severity. NewClientWithURL could instead be the single constructor, with NewClient passing apiURL, which would drop the duplicated client construction.",
+    "axis": "standards",
+    "id": "R1-05"
+  },
+  {
+    "file": "internal/httpapi/http_server.go",
+    "line": 10,
+    "category": "nit",
+    "body": "Constants are in an order that does not follow their lifecycle (requestHeaderLimit after responseWriteLimit), and only some have comments. Group them header, read, write, idle and comment each with its unit and meaning.",
+    "axis": "standards",
+    "id": "R1-06"
+  }
+]

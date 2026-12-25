@@ -1,0 +1,6 @@
+[
+  {"id": "R1-01", "blocking": true, "fix": "code", "reason": "FR-AMZ-BRET-012, TC-006 and the UC-AMZ-BRET-007 postcondition require an empty diff outside doc/, yet the PR adds internal/httpapi/main_spec_fr39_docs_test.go, so the change fails its own stated check. The developer can align the specification texts (doc/specifications) with the diff, keeping the test.", "followup": "none"},
+  {"id": "R1-02", "blocking": false, "reason": "The Must priority is still proven through the row suffix used by fr39Cell; only the test name is imprecise, so nothing goes unproven.", "followup": "note", "todo": "Rename `TestMainSpecFR39_TC003_PriorityIsMustInThirdCell` in `internal/httpapi/main_spec_fr39_docs_test.go:78` to what it asserts (description cell has no `|`), or assert the priority cell directly."},
+  {"id": "R1-03", "blocking": false, "reason": "Redundant assertions are harmless; the exact-match test already covers the tokens.", "followup": "note", "todo": "Drop `TestMainSpecFR39_TC001_CellKeepsBackticksAndLink` in `internal/httpapi/main_spec_fr39_docs_test.go:49`, which duplicates the exact-match test."},
+  {"id": "R1-04", "blocking": false, "reason": "TC-006 in the change's test cases requires deploy/README.md to be unchanged, so the test implements a specified case; it is scope-aligned, only loosely useful.", "followup": "none"}
+]

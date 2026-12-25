@@ -1,0 +1,3 @@
+- Run `gofmt -l .` before finishing: it must report nothing except locked test files, which you leave as they are.
+- Once the implementation passes, mark the requirements it implements: in the status line of each `functional.md` of this change and in the row of `doc/FUNCTIONAL_SPECIFICATIONS.md` that links it, change `specified` to `implemented` for those requirements, keeping the issue references. Change nothing else in those lines.
+- Edit `API_SPECIFICATION.md` only to fix a mismatch that a blocking finding names, and keep it consistent with the functional specification and `doc/specifications/<subject>/technical.md`.

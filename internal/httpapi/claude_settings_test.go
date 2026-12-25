@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -18,9 +19,12 @@ func (f claudeTransport) RoundTrip(r *http.Request) (*http.Response, error) { re
 func withClaudeStatus(t *testing.T, status int) *int {
 	t.Helper()
 	calls := 0
+	var mu sync.Mutex // requests can run in parallel (TC013 of the API request checks)
 	original := http.DefaultTransport
 	http.DefaultTransport = claudeTransport(func(r *http.Request) (*http.Response, error) {
+		mu.Lock()
 		calls++
+		mu.Unlock()
 		return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"content":[]}`)), Request: r}, nil
 	})
 	t.Cleanup(func() { http.DefaultTransport = original })
@@ -28,8 +32,12 @@ func withClaudeStatus(t *testing.T, status int) *int {
 }
 
 func callPath(server *Server, method, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	recorder := httptest.NewRecorder()
-	server.Handler().ServeHTTP(recorder, httptest.NewRequest(method, path, strings.NewReader(body)))
+	server.Handler().ServeHTTP(recorder, req)
 	return recorder
 }
 

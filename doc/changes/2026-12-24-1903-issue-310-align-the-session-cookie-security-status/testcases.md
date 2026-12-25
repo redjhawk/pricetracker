@@ -1,0 +1,10 @@
+# Test cases: issue #310 (align the session cookie security status)
+
+Documentation-only maintenance change: no use cases (see `no-use-cases.md`), no new test code. The cases are checks on the diff plus the existing Go suites as regression proof.
+
+| ID | Covers | Level | Given / When / Then | Corner cases |
+|---|---|---|---|---|
+| TC-001 | FR-COOKIE-010 | review check of the diff | Given the change is applied, when the Session cookie security row of `doc/FUNCTIONAL_SPECIFICATIONS.md` is read, then its status cell reads literally: "FR-COOKIE-001–006 implemented (issue #268); FR-COOKIE-007–009 implemented (issue #293, no behaviour change); FR-COOKIE-010–012 specified (issue #310, no behaviour change)", matching the three statuses in the `Status:` line of `doc/specifications/session-cookie-security/functional.md` (same ID ranges, same issue numbers, same states). | Uses the short form of the other rows (no long description); en dashes in the ranges as in `functional.md`. |
+| TC-002 | FR-COOKIE-011 | review check of the diff | Given the change's diff of `doc/FUNCTIONAL_SPECIFICATIONS.md`, when changed lines are counted, then exactly one line changed (one removed, one added), and it is the Session cookie security row. | Subject and Functional specification cells keep their text and link `specifications/session-cookie-security/functional.md`; other rows saying "specified (issue #NNN)" or with long descriptions are untouched. |
+| TC-003 | FR-COOKIE-012 | review check of the diff | Given the change's diff, when the changed paths are listed, then every path is under `doc/` and the text of FR-COOKIE-001 to FR-COOKIE-009 in `functional.md` is identical to master. | No file in `cmd/`, `config/`, `internal/`, `src/`, `tests/`, `web/`, `API_SPECIFICATION.md`. |
+| TC-004 | FR-COOKIE-012 | integration (existing suite) | Given the change is applied, when `go vet ./...` and `go test ./...` run, then both exit 0 (including the existing session cookie tests with the real database and HTTP handlers). | Existing tests unchanged; the operator sees no behaviour change. |

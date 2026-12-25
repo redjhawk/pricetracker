@@ -281,6 +281,12 @@ function TrackerApp({ openMode, username, onLogout }: { openMode: boolean; usern
       setDetailItem(await getItem(id));
     } catch (error) {
       setAiReviewError(errorMessage(error));
+      // The details may be out of date (item stopped, price lost, token removed): show the current state.
+      try {
+        setDetailItem(await getItem(id));
+      } catch {
+        // Keep what the page showed; the request's error stays the only error.
+      }
     } finally {
       setAiReviewRequesting(false);
     }

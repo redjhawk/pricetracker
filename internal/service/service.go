@@ -21,6 +21,7 @@ import (
 	"pricefollower.local/internal/claude"
 	"pricefollower.local/internal/leboncoin"
 	"pricefollower.local/internal/model"
+	"pricefollower.local/internal/renewal"
 	"pricefollower.local/internal/store"
 )
 
@@ -59,9 +60,14 @@ type Service struct {
 	now           func() time.Time           // replaced by tests
 	random        func(n int64) int64        // draws the Amazon check times
 	schedulePause func(context.Context) bool
-	amazonGate    *amazonGate // every Amazon request goes through it
+	amazonGate    *amazonGate      // every Amazon request goes through it
+	renewals      *renewal.Manager // LeBoncoin session renewals (issue #419)
 	// beforePasswordCheck is a test hook called while a login holds the password-check slot.
 	beforePasswordCheck func(context.Context)
+	// beforeHashUpgrade is a test hook called while a login holds the slot, before the replacement hash.
+	beforeHashUpgrade func(context.Context)
+	// beforeHashUpgradeStore is a test hook called after the slot is released, before the hash upgrade is stored.
+	beforeHashUpgradeStore func(context.Context)
 }
 
 // amazonCheckTimeout bounds one Amazon check: browser start, page and resources, reading pause and
@@ -85,8 +91,20 @@ type Options struct {
 	SchedulePause func(context.Context) bool // nil = 5–60 s pause between scheduled checks; false = cancelled
 	// AmazonBrowserOrigin is for tests only: BrowserOptions.Origin of the default browser collector.
 	AmazonBrowserOrigin string
+	// ClaudeURL is for tests only: replaces the Claude API URL; empty = the real one.
+	ClaudeURL string
 	// BeforePasswordCheck is for tests only: called while a login holds the password-check slot.
 	BeforePasswordCheck func(context.Context)
+	// BeforeHashUpgrade is for tests only: called while a login holds the slot, before the replacement hash.
+	BeforeHashUpgrade func(context.Context)
+	// BeforeHashUpgradeStore is for tests only: called before a login stores the upgraded hash.
+	BeforeHashUpgradeStore func(context.Context)
+	// RenewalDriver starts the server browsers of LeBoncoin session renewals; nil = Chromium.
+	RenewalDriver renewal.Driver
+	// RenewalOrigin is for tests only: ChromeDriver.Origin of the default renewal driver.
+	RenewalOrigin string
+	// RenewalTiming shortens the renewal durations (tests); zero values keep the defaults.
+	RenewalTiming renewal.Timing
 }
 
 // browserNoSandboxVariable set to "true" starts the browser without its sandbox (containers, root).
@@ -107,16 +125,22 @@ func NewWithOptions(cfg config.Config, database *store.Store, options Options) *
 	if options.SchedulePause == nil {
 		options.SchedulePause = waitScheduledRequest
 	}
+	claudeClient := claude.NewClient()
+	if options.ClaudeURL != "" {
+		claudeClient = claude.NewClientWithURL(options.ClaudeURL)
+	}
 	workerContext, stopWorkers := context.WithCancel(context.Background())
 	s := &Service{
-		config: cfg, store: database, leboncoin: leboncoin.NewCollector(cfg.UserAgent), claude: claude.NewClient(),
+		config: cfg, store: database, leboncoin: leboncoin.NewCollector(cfg.UserAgent), claude: claudeClient,
 		collectors: map[string]collector{
 			"amazon": options.Amazon,
 		},
 		inFlight: make(map[string]time.Time), reviewing: make(map[string]bool), reviewAgain: make(map[string]bool), workerContext: workerContext, stopWorkers: stopWorkers,
 		refreshSlots: make(chan struct{}, 2), loginFailures: make(map[loginKey]loginFailures), now: options.Now, random: options.Random,
 		schedulePause: options.SchedulePause, amazonGate: newAmazonGate(database, options.Now), beforePasswordCheck: options.BeforePasswordCheck,
+		beforeHashUpgrade: options.BeforeHashUpgrade, beforeHashUpgradeStore: options.BeforeHashUpgradeStore,
 	}
+	s.renewals = s.newRenewalManager(options)
 	s.scheduleUnscheduledAmazonItems()
 	return s
 }
@@ -154,7 +178,9 @@ func (s *Service) scheduleUnscheduledAmazonItems() {
 	}
 }
 
+// Close ends every server browser of a renewal and waits for the background work.
 func (s *Service) Close() {
+	s.renewals.Close()
 	s.stopWorkers()
 	s.workers.Wait()
 }
@@ -211,7 +237,8 @@ func (s *Service) Get(ctx context.Context, id string) (model.Item, error) {
 	return s.withInFlight(item), nil
 }
 
-// Add tracks a listing; the trimmed purchase goal is kept for LeBoncoin items only.
+// Add tracks a listing with its trimmed purchase goal. Only the first collection of a
+// LeBoncoin item starts a review; Amazon items are reviewed on request only.
 func (s *Service) Add(ctx context.Context, rawURL, purchaseGoal string) (model.Item, error) {
 	rawURL = strings.TrimSpace(rawURL)
 	amazonURL := amazon.ParseURL(rawURL)
@@ -220,7 +247,7 @@ func (s *Service) Add(ctx context.Context, rawURL, purchaseGoal string) (model.I
 	var canonical string
 	switch {
 	case amazonURL.Kind == "valid":
-		itemListing = model.Listing{Platform: "amazon", ListingID: amazonURL.ASIN, ASIN: amazonURL.ASIN, Marketplace: amazonURL.Marketplace, URL: rawURL}
+		itemListing = model.Listing{Platform: "amazon", ListingID: amazonURL.ASIN, ASIN: amazonURL.ASIN, Marketplace: amazonURL.Marketplace, URL: rawURL, PurchaseGoal: strings.TrimSpace(purchaseGoal)}
 		canonical = amazonURL.Canonical
 	case leboncoinURL.Kind == "valid":
 		itemListing = model.Listing{Platform: "leboncoin", ListingID: leboncoinURL.ListingID, Marketplace: leboncoinURL.Marketplace, URL: leboncoinURL.URL, PurchaseGoal: strings.TrimSpace(purchaseGoal)}
@@ -415,6 +442,7 @@ func (s *Service) collectReserved(ctx context.Context, id string, newItem, manua
 	}
 	// Reserve the review before recording, so a client never sees the new
 	// collection result without the review already shown as running.
+	// Amazon items are never reviewed automatically (issue #305).
 	priceChanged := result.Result == "success" && previousPrice != nil && *previousPrice != result.AmountCents
 	var token model.ClaudeToken
 	reserved := false

@@ -31,8 +31,11 @@ func navigationServer(t *testing.T, product http.HandlerFunc) *amazontest.Server
 // open, logged with the request URL and the browser's error on one line.
 func assertNavigationFailure(t *testing.T, got model.CollectionResult, item model.Listing, logged string) {
 	t.Helper()
-	if got.Result != "request_error" || got.Message != amazonCheckFailed || got.SecondHandStatus != "check_error" {
-		t.Fatalf("not a failure: %+v", got)
+	if got.Result != "request_error" {
+		t.Fatalf("gave %q instead of a failure: %+v", got.Result, got)
+	}
+	if got.Message != amazonCheckFailed || got.SecondHandStatus != "check_error" {
+		t.Fatalf("gave a failure with message %q and second-hand status %q, not %q and %q: %+v", got.Message, got.SecondHandStatus, amazonCheckFailed, "check_error", got)
 	}
 	if !strings.HasSuffix(got.RequestURL, "/dp/"+item.ASIN) || got.HTTPStatus != 0 {
 		t.Fatalf("diagnostics of a page not opened: url=%q status=%d", got.RequestURL, got.HTTPStatus)
@@ -91,20 +94,17 @@ func TestBrowserNavigation_TC001_AttachmentIsAFailure(t *testing.T) {
 			amazontest.AssertDownloadsFolder(t, home, false)
 		}
 
-		output := captureOutput(t)
+		output := amazontest.CaptureOutput(t)
 		got := browserCheck(t, collector, item)
 		logged := output()
 		if server.Count("/dp/B0PRICE001") == 0 {
 			t.Fatalf("the browser did not request the product page: %+v", server.Requests())
 		}
-		if got.Result == "price_not_found" || got.Result == "success" || got.Result == "unavailable" {
-			t.Fatalf("an attachment gave the Amazon answer %q: %+v", got.Result, got)
-		}
 		assertNavigationFailure(t, got, item, logged)
 		assertNoFileWritten()
 
 		// TC-001 (issue #217): the same check answered again with a download adds no file.
-		output = captureOutput(t)
+		output = amazontest.CaptureOutput(t)
 		again := browserCheck(t, collector, item)
 		logged = output()
 		if count := server.Count("/dp/B0PRICE001"); count != 2 {
@@ -139,12 +139,9 @@ func TestBrowserNavigation_TC001_AttachmentIsAFailure(t *testing.T) {
 			if err := os.Mkdir(filepath.Join(home, "Downloads"), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			output := captureOutput(t)
+			output := amazontest.CaptureOutput(t)
 			got := browserCheck(t, NewBrowserCollector(options), item)
 			logged := output()
-			if got.Result == "price_not_found" || got.Result == "success" || got.Result == "unavailable" {
-				t.Fatalf("%s gave the Amazon answer %q: %+v", answer.name, got.Result, got)
-			}
 			assertNavigationFailure(t, got, item, logged)
 			amazontest.AssertDownloadsFolder(t, home, true)
 			amazontest.AssertNoDownload(t, []string{"page.html", "B0PRICE001", "B0PRICE001.bin"}, options.ProfileDir, home)
@@ -172,12 +169,9 @@ func TestBrowserNavigation_TC002_NoContentIsAFailure(t *testing.T) {
 			})
 			collector := NewBrowserCollector(testBrowserOptions(t, server.URL))
 			item := fixtureItem("B0PRICE001")
-			output := captureOutput(t)
+			output := amazontest.CaptureOutput(t)
 			got := browserCheck(t, collector, item)
 			logged := output()
-			if got.Result == "price_not_found" || got.Result == "unavailable" || got.Result == "success" {
-				t.Fatalf("HTTP %d gave the Amazon answer %q: %+v", status, got.Result, got)
-			}
 			assertNavigationFailure(t, got, item, logged)
 		})
 	}

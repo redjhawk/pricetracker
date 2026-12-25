@@ -1,0 +1,10 @@
+[
+  {
+    "file": "internal/amazon/customer_rating_test.go",
+    "line": 92,
+    "category": "nit",
+    "body": "The new case inlines a seven-line raw HTML literal in the table, while the neighbouring rows use short literals or the `ratingBlock` helper. A named constant or helper for the nested real-markup fixture, defined above the table, would keep the table scannable. Judgement call only: the markup is specific to this case and the test itself is behavioural and correct.",
+    "axis": "standards",
+    "id": "R1-01"
+  }
+]

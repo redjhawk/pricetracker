@@ -1,0 +1,26 @@
+[
+  {
+    "file": "src/App.tsx",
+    "line": 285,
+    "category": "simplify",
+    "body": "The reload `setDetailItem(await getItem(id))` is now duplicated in the try body and the catch. Consider a small helper (or a shared `reloadDetails(id)` that swallows its own failure) so the success and refusal paths share one call.",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "tests/leboncoin-ai-review.spec.ts",
+    "line": 501,
+    "category": "nit",
+    "body": "Test titles prefix \"issue #371 TC-00x\" while the neighbouring tests use plain \"TC-0xx\" numbering; TC IDs risk colliding with existing TC-001..TC-026 in the same file. Consider a distinct describe block or a naming scheme consistent with the file.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "tests/leboncoin-ai-review.spec.ts",
+    "line": 530,
+    "category": "test",
+    "body": "TC-001/TC-004 assert via the mock's request count (`api.detailsGets`, `expect.poll(...).toBeGreaterThan(loadGets)`), which verifies through a side channel on the implementation (number of GETs). The visible outcome (button gone, stopped message) already proves the reload; in TC-004 the count is needed only to wait for the failed reload, so prefer waiting on an observable UI state.",
+    "axis": "standards",
+    "id": "R1-03"
+  }
+]

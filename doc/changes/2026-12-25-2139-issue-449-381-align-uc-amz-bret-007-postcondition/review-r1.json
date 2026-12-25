@@ -1,0 +1,42 @@
+[
+  {
+    "file": "internal/httpapi/uc_amz_bret_007_docs_test.go",
+    "line": 156,
+    "category": "test",
+    "body": "TC-007 (\"the path in the postcondition resolves to an existing file\") and the technical specification (TS-AMZ-BRET-011, TC-007 row: \"`os.Stat(\"main_spec_fr39_docs_test.go\")` succeeds and is a regular file, and the path named in the postcondition (taken from the TC-001 line with a regular expression on the backtick token that ends in `_test.go`) is `internal/httpapi/` plus that file name\") are only partly implemented. The test checks a hard-coded file name with os.Stat. It does not read the path from the postcondition, and it does not check that the result is a regular file (a directory with that name would pass). So it proves that a file exists, not that the postcondition names a real file. The postcondition wording is pinned by TC-001's exact literal, which lowers the risk, but the test still does not do what TC-007 says. Suggested fix: use a regular expression such as \"`([^`]*_test\\.go)`\" to pull the backtick token out of ucBRET007LastPost (or out of the line read from the file), check that it starts with \"internal/httpapi/\", os.Stat the base name, and check info.Mode().IsRegular().",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/httpapi/uc_amz_bret_007_docs_test.go",
+    "line": 145,
+    "category": "simplify",
+    "body": "TestUCAMZBRET007_TC006_FR39RowUnchanged repeats the FR-39 row checks that main_spec_fr39_docs_test.go already makes (#381 TC-001 to TC-003), reusing the same phrases inline. Duplicated assertions mean two tests to update when the row changes. Reuse fr39NewPhrase/fr39OldPhrase if they are available in the package, or drop this test and rely on the #381 tests.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "internal/httpapi/uc_amz_bret_007_docs_test.go",
+    "line": 99,
+    "category": "test",
+    "body": "TC004 tests copy the whole text of the preconditions, main flow and alternatives into Go literals. They are a second copy of the use case and fail on any harmless wording edit. They check that the file equals its own copy, not a behaviour. Keep the literals only if the owner wants the text frozen; otherwise assert the few key phrases, as the technical specification does for FR-AMZ-BRET-010 to 012.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "internal/httpapi/uc_amz_bret_007_docs_test.go",
+    "line": 155,
+    "category": "test",
+    "body": "TC007 only checks that main_spec_fr39_docs_test.go exists. It does not check that the path named in the postcondition (internal/httpapi/ plus that file name) matches. The technical specification says the path is extracted from the postcondition line. As written, the test passes even if the postcondition names another file. Extract the backtick token ending in _test.go from ucBRET007LastPost and compare it.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/httpapi/uc_amz_bret_007_docs_test.go",
+    "line": 58,
+    "category": "nit",
+    "body": "TC001 is split into AppearsOnce and IsLast, and TC003 already compares the full postcondition list, which includes the last line. The three tests overlap. Merge them or keep only TC003 plus the OldWordingAbsent check.",
+    "axis": "standards",
+    "id": "R1-05"
+  }
+]

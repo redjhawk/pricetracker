@@ -1,0 +1,18 @@
+[
+  {
+    "file": "doc/changes/2026-12-24-1903-issue-310-align-the-session-cookie-security-status/testcases.md",
+    "line": 7,
+    "category": "test",
+    "body": "FR-COOKIE-010 says the status cell is exactly `FR-COOKIE-001–006 implemented (issue #268); FR-COOKIE-007–009 implemented (issue #293, maintenance, no behaviour change); FR-COOKIE-010–012 implemented (issue #310, maintenance, no behaviour change)`. TC-001 tells the checker to expect a different literal: it leaves out \"maintenance,\" in both parentheses and says \"specified\" for FR-COOKIE-010–012. The delivered row in doc/FUNCTIONAL_SPECIFICATIONS.md:364 matches FR-COOKIE-010, so it fails TC-001 read literally. TC-001 would only pass for a row that disagrees with the requirement and with the functional.md Status line. technical.md explains the gap, but the test case is still the document that proves the requirement. Suggested fix: change the expected literal in TC-001 to the FR-COOKIE-010 text: add \"maintenance,\" in both places and use \"implemented\" for 010–012.",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "doc/specifications/session-cookie-security/technical.md",
+    "line": 167,
+    "category": "nit",
+    "body": "The 'Wording' paragraph documents that testcases.md TC-001 quotes a different cell text than FR-COOKIE-010 (no 'maintenance,', and 'specified'), and asks readers to translate it. Prefer aligning testcases.md with FR-COOKIE-010 (if still editable) rather than recording the discrepancy in the technical spec.",
+    "axis": "standards",
+    "id": "R1-02"
+  }
+]
