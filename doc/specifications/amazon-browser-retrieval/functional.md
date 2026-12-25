@@ -1,8 +1,8 @@
 # Functional specification: Amazon browser retrieval
 
-Status: ready (issue #204); FR-AMZ-BRET-008 specified (issue #226); FR-AMZ-BRET-009 implemented (issue #210)
+Status: ready (issue #204); FR-AMZ-BRET-008 specified (issue #226); FR-AMZ-BRET-009 implemented (issue #210); index summary FR-39 reworded (issue #381)
 Owner: functional specification agent
-User decision/reference: GitHub issue #204 ("Retrieval error": since Amazon prices are read through a web browser, every product returns a retrieval error); GitHub issue #226 (document the Ubuntu Chromium snap pitfall, from review comment R4-01 on PR #206); GitHub issue #210 (document the `response` field of the failure log line, from review comment R2-03 on #206).
+User decision/reference: GitHub issue #204 ("Retrieval error": since Amazon prices are read through a web browser, every product returns a retrieval error); GitHub issue #226 (document the Ubuntu Chromium snap pitfall, from review comment R4-01 on PR #206); GitHub issue #210 (document the `response` field of the failure log line, from review comment R2-03 on #206); GitHub issue #381 (reword the FR-39 index summary so the `response` field is not listed as a browser need, from review comment R1-03 on #379).
 
 ## Purpose and scope
 
@@ -13,6 +13,8 @@ Included: the outcome of every Amazon check (first check after add, scheduled ch
 Issue #226 adds one documentation requirement (FR-AMZ-BRET-008). On Ubuntu, the `chromium` and `chromium-browser` names usually lead to the snap Chromium, and the application finds it before Google Chrome. Snap confinement can stop it from starting for the service (profile under a system data directory, system service user), and then every Amazon check fails with "browser could not start". Issue #226 does not change the application's behaviour, including the order in which it looks for a browser.
 
 Issue #210 adds one documentation requirement (FR-AMZ-BRET-009). The server's failure line ends with a `response` field holding the start of the page Amazon returned, but the installation documentation shows the line without it, so an operator may read that page text as part of the cause. Issue #210 does not change the application's behaviour or its log lines.
+
+Issue #381 only rewords the FR-39 summary in the specification index: the server's browser needs (FR-AMZ-BRET-006, FR-AMZ-BRET-008) and the documented `response` field of the failure log line (FR-AMZ-BRET-009) are two separate documentation requirements; the `response` field is not a browser need. The requirements below, the application's behaviour and the installation documentation are unchanged.
 
 Excluded: LeBoncoin; the use of a real web browser itself (FR-AMZ-HCHK-001 stays); the random check windows ([FR-AMZ-HCHK-004–009](../amazon-human-checks/functional.md)); the failure count, stop, warning and restart rules ([Amazon request stop](../amazon-request-stop/functional.md)), which stay unchanged; price and second-hand offer detection rules ([Amazon price detection](../amazon-price-detection/functional.md), FR-15); item states, labels and messages in the interface, which stay unchanged.
 
@@ -53,7 +55,7 @@ Terms:
 
 ## Open questions
 
-None. Stopped items follow the existing restart rule (FR-AMZ-BRET-007); the issue asks for no other change. Issue #226 gives the sentence's content and the example path (FR-AMZ-BRET-008). Issue #210 gives the documented line and the sentence's content (FR-AMZ-BRET-009).
+None. Stopped items follow the existing restart rule (FR-AMZ-BRET-007); the issue asks for no other change. Issue #226 gives the sentence's content and the example path (FR-AMZ-BRET-008). Issue #210 gives the documented line and the sentence's content (FR-AMZ-BRET-009). Issue #381 gives the FR-39 index wording.
 
 ## Traceability
 
