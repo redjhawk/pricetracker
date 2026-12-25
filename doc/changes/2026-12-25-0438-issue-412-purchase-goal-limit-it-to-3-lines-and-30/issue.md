@@ -48,3 +48,7 @@ From review comment R1-03 on #327 (`doc/todo/issue-304-r1-03.md`).
 
 ## Comments by trusted authors
 
+### redjhawk at 2026-12-25T19:12:34Z
+
+The failing checks came from master, not from this change: the race job timed out on full-cost password hashing and a test helper had a data race. Fixed by #451; the pull request branch is updated from master and its checks are running again. Resume the merge.
+
