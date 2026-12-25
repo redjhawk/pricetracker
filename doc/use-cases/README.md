@@ -87,6 +87,16 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-HTTP-SEC-005 — Renew the LeBoncoin session with the content security policy in place](http-security-headers/UC-HTTP-SEC-005-renew-session-with-the-policy.md)
 - [UC-HTTP-SEC-006 — Check the security headers of a response](http-security-headers/UC-HTTP-SEC-006-check-the-security-headers-of-a-response.md)
 
+## HTTP server timeouts
+
+- [UC-HTTP-TMO-001 — A slow client's request with a body is dropped](http-server-timeouts/UC-HTTP-TMO-001-slow-client-request-is-dropped.md)
+- [UC-HTTP-TMO-002 — A slow client's request without a body is answered](http-server-timeouts/UC-HTTP-TMO-002-slow-client-request-without-body-is-answered.md)
+- [UC-HTTP-TMO-003 — A client that does not read its response is cut off](http-server-timeouts/UC-HTTP-TMO-003-slow-reader-response-is-cut-off.md)
+- [UC-HTTP-TMO-004 — A request with oversized headers is refused](http-server-timeouts/UC-HTTP-TMO-004-request-with-oversized-headers-is-refused.md)
+- [UC-HTTP-TMO-005 — Existing operations keep working under the limits](http-server-timeouts/UC-HTTP-TMO-005-existing-operations-keep-working.md)
+- [UC-HTTP-TMO-006 — Slow headers and idle connections are still closed](http-server-timeouts/UC-HTTP-TMO-006-slow-headers-and-idle-connections-are-closed.md)
+- [UC-HTTP-TMO-007 — Check the connection limits in the API contract](http-server-timeouts/UC-HTTP-TMO-007-check-the-limits-in-the-api-contract.md)
+
 ## Masked secrets in Settings
 
 - [UC-SECRET-001 — See which secrets are saved in Settings](settings-secret-masking/UC-SECRET-001-see-which-secrets-are-saved.md)
@@ -144,6 +154,7 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-AMZ-BRET-004 — Restart an Amazon item stopped by the retrieval errors](amazon-browser-retrieval/UC-AMZ-BRET-004-restart-amazon-item-stopped-by-retrieval-errors.md)
 - [UC-AMZ-BRET-005 — Use Google Chrome when a Chromium snap is installed](amazon-browser-retrieval/UC-AMZ-BRET-005-use-google-chrome-when-chromium-snap-is-installed.md)
 - [UC-AMZ-BRET-006 — Tell the cause from the returned page in a failed Amazon check's log line](amazon-browser-retrieval/UC-AMZ-BRET-006-read-response-field-of-failed-amazon-check.md)
+- [UC-AMZ-BRET-007 — Read the FR-39 summary in the specification index without taking the `response` field for a browser need](amazon-browser-retrieval/UC-AMZ-BRET-007-read-fr-39-summary-in-specification-index.md)
 
 ## Amazon thumbnail URLs
 

@@ -1,8 +1,8 @@
 # Functional specification: Secure session cookie behind an HTTPS reverse proxy
 
-Status: FR-COOKIE-001–006 implemented (issue #268); FR-COOKIE-007–009 implemented (issue #293, maintenance: no behaviour change)
+Status: FR-COOKIE-001–006 implemented (issue #268); FR-COOKIE-007–009 implemented (issue #293, maintenance: no behaviour change); FR-COOKIE-010–012 implemented (issue #310, maintenance: no behaviour change)
 Owner: functional specification agent
-User decision/reference: GitHub issue #268 ("Session cookie: set Secure when the application is served over HTTPS by a reverse proxy"); GitHub issue #293 ("Restore the clientAddress doc comment in auth.go", from review comment R1-01 on PR #292).
+User decision/reference: GitHub issue #268 ("Session cookie: set Secure when the application is served over HTTPS by a reverse proxy"); GitHub issue #293 ("Restore the clientAddress doc comment in auth.go", from review comment R1-01 on PR #292); GitHub issue #310 ("Align the session cookie security status in the functional specifications index", from review comment R1-01 on PR #309).
 
 ## Purpose and scope
 
@@ -38,6 +38,14 @@ Issue #293 (maintenance, no behaviour change):
 - **FR-COOKIE-008** The doc comment of `secureRequest` holds only its own two lines ("secureRequest reports whether the request reached the application over HTTPS: …" and "… (trusted like CF-Connecting-IP)."), and one blank line separates the end of `secureRequest` from the `clientAddress` doc comment.
 - **FR-COOKIE-009** The change's diff outside `doc/` only moves those comment lines in `internal/httpapi/auth.go`: no code line, comment wording or other file changes. FR-COOKIE-001–006 and the login attempt limits behave as before, the unit-test gate (`go vet ./...`, `go test ./...`) passes, and the operator observes no change in the application.
 
+### Specification index status (issue #310, maintenance, no behaviour change)
+
+The Session cookie security row of the specification index (`doc/FUNCTIONAL_SPECIFICATIONS.md`, Subject specifications table) says FR-COOKIE-007–009 are specified, while this file and `technical.md` mark them implemented, and its status cell repeats the whole issue #293 change description. The row must give the same statuses as this file in the short form of the other rows; the details stay in this file.
+
+- **FR-COOKIE-010** Once this change is delivered, the status cell of the Session cookie security row is exactly `FR-COOKIE-001–006 implemented (issue #268); FR-COOKIE-007–009 implemented (issue #293, maintenance, no behaviour change); FR-COOKIE-010–012 implemented (issue #310, maintenance, no behaviour change)`. Its first two entries are the text requested by issue #310; the third records this change, so the row and this file's status line give the same status for every range. Check: the cell equals that text; it contains neither "specified" nor "clientAddress"; the status line at the top of this file gives "implemented" for FR-COOKIE-001–006, 007–009 and 010–012.
+- **FR-COOKIE-011** Only that row of the index changes; its Subject and Functional specification cells keep their text and link. The other rows of `doc/FUNCTIONAL_SPECIFICATIONS.md`, including rows that still say "specified (issue #NNN)" or hold long descriptions, are unchanged; aligning them is out of scope of issue #310. Check: in the change's diff of `doc/FUNCTIONAL_SPECIFICATIONS.md`, the only changed line is the Session cookie security row.
+- **FR-COOKIE-012** Nothing else changes: the text of FR-COOKIE-001 to 009 is unchanged, the change's diff outside `doc/` is empty, `go vet ./...` and `go test ./...` pass, and the operator observes no change in the application.
+
 ## States and corner cases
 
 - The header is trusted as sent: the application is reachable in production only through Cloudflare. A client reaching the application directly and sending `X-Forwarded-Proto: https` over plain HTTP only gets a `Secure` cookie its browser will not send back over HTTP, so it harms only that client.
@@ -58,6 +66,11 @@ Issue #293:
 - The doc comment directly above `func secureRequest` starts with "secureRequest reports" and does not contain "clientAddress" (FR-COOKIE-008).
 - `git diff origin/master -- internal/httpapi/auth.go` only moves the two `clientAddress` comment lines and changes no code line; `git diff --name-only origin/master` outside `doc/` lists only `internal/httpapi/auth.go`; `gofmt -l internal/httpapi` prints nothing; `go vet ./...` and `go test ./...` succeed (FR-COOKIE-009).
 
+Issue #310:
+
+- The Session cookie security row of the specification index has the status cell of FR-COOKIE-010, and no other line of the index changes (FR-COOKIE-011).
+- The diff outside `doc/` is empty; `go vet ./...` and `go test ./...` succeed (FR-COOKIE-012).
+
 ## Open questions
 
-None. Issue #293 states the expected result (each function keeps only its own doc comment) and asks for no behaviour change.
+None. Issue #293 states the expected result (each function keeps only its own doc comment) and asks for no behaviour change. Issue #310 gives the status text of the index row and asks for documentation only.

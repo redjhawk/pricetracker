@@ -224,7 +224,8 @@ func finished(t *testing.T, results <-chan loginResult, what string) loginResult
 	select {
 	case result := <-results:
 		return result
-	case <-time.After(10 * time.Second):
+	// Generous: each waiting check runs a full-cost PBKDF2 in turn, which is slow under the race detector.
+	case <-time.After(60 * time.Second):
 		t.Fatalf("%s: did not finish after the release", what)
 		return loginResult{}
 	}
