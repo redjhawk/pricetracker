@@ -1,0 +1,7 @@
+[
+  {"id": "R1-01", "blocking": true, "fix": "code", "reason": "The diff replaces the server-mirroring compareGoals/baseLetters sort with an Intl.Collator insertion in withGoal, an unrelated behaviour change (ICU collation differs from the Go order, e.g. ß/æ handling) mixed into the goal-limit change.", "followup": "none"},
+  {"id": "R1-02", "blocking": true, "fix": "code", "reason": "The usePurchaseGoals rewrite into load(setFailedOnError) is a refactor unrelated to the goal limit; AGENTS.md requires refactoring in its own change.", "followup": "none"},
+  {"id": "R1-03", "blocking": true, "fix": "code", "reason": "The added `submitting ||` guard in submit() is a double-submit behaviour change the issue does not ask for; only the overLimit guard belongs here.", "followup": "none"},
+  {"id": "R1-04", "blocking": false, "reason": "The two TextAreas repeat the same limit props; duplication, no bug.", "followup": "note", "todo": "Compute `const tooLong = !isGoalWithinLimit(value.text)` once (or share the limit props) in `src/components/PurchaseGoalChoice.tsx` around line 47."},
+  {"id": "R1-05", "blocking": false, "reason": "The whitespace class and limits are duplicated between Go and TS by design and commented; no concrete failure today.", "followup": "note", "todo": "Consider documenting the whitespace set and the 3-line/300-character limits in the technical specification, or exposing the limits from the server, to avoid drift (`src/purchaseGoalLimit.ts:9`)."}
+]
