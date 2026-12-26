@@ -229,6 +229,32 @@ func TestOpenRefusesFileItCannotChange_TC009(t *testing.T) {
 	}
 }
 
+// TC-009: an own data directory not at 0700 holding a database file of another
+// account is refused before any mode is changed (FR-DATA-PERM-008).
+func TestOpenRefusesForeignFileInOwnDirectoryBeforeChmod_TC009(t *testing.T) {
+	target := foreignPath(t, "/etc/hostname", 0o644, false)
+	dir := filepath.Join(t.TempDir(), "data")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	main := filepath.Join(dir, "pricefollower.sqlite")
+	if err := os.Symlink(target, main); err != nil {
+		t.Skipf("symbolic link unavailable: %v", err)
+	}
+	chmod(t, dir, 0o750)
+	database, err := Open(permissionConfig(dir))
+	if err == nil {
+		database.Close()
+		t.Fatal("Open succeeded on a database file whose mode cannot be set")
+	}
+	if !strings.Contains(err.Error(), main) || !strings.Contains(err.Error(), "0644") {
+		t.Errorf("error %q does not name %s and the mode 0644", err, main)
+	}
+	if got := modeOf(t, dir); got != 0o750 {
+		t.Errorf("data directory mode changed to %04o before the refusal, want 0750", got)
+	}
+}
+
 // TC-012
 func TestOpenAcceptsOwnerOnlyPathsOfAnotherOwner_TC012(t *testing.T) {
 	dir := foreignPath(t, "/root", 0o700, true)
