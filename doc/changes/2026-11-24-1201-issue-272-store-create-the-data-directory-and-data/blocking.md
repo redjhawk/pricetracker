@@ -1,0 +1,8 @@
+# Blocking review findings (round 3)
+
+## R3-01 [spec] `internal/store/permissions.go:62`
+
+FR-DATA-PERM-008: when a mode cannot be set, 'The data directory and database files are left as they were.' The round-3 fix for R2-01 makes checkModes return nil, without checking any database file, whenever the data directory belongs to the process and is not 0700. That covers more than the case R2-01 was about (a directory the process cannot enter). Example: a data directory owned by the service user at 0750 (the normal upgrade case, FR-DATA-PERM-004) holding a pricefollower.sqlite owned by another account at 0644. checkModes now passes, secureDataDirectory (store.go:29) chmods the directory to 0700, and only then does secureDatabaseFiles refuse on the file. The start fails, but the directory mode has already changed, which breaks FR-DATA-PERM-008. Up to 1fd89cb, checkModes caught this before changing anything, so this is a regression. TC-009 does not catch it because its data directory is already 0700 (permissions_test.go:213). Suggested fix: keep checking the database files when the directory is owned by the process and not 0700, and skip a file only when it cannot be inspected (os.Stat fails with EACCES because the directory cannot be entered), or skip the files only when the directory lacks the owner execute bit. Update the checkModes paragraph of technical.md the same way.
+
+Triage: Confirmed at permissions.go:56-63: an own-owned directory not at 0700 returns nil without checking database files, so secureDataDirectory chmods the directory before secureDatabaseFiles refuses a foreign-owned file, breaking FR-DATA-PERM-008 (data left as it was). Fix: still check the files and skip only those that cannot be inspected (EACCES), and update technical.md.
+

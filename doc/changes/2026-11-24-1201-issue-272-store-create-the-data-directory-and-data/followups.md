@@ -21,3 +21,7 @@ In `internal/store/permissions.go:69`, document that the uid comparison in check
 ## R2-03 In `cmd/pricefollower/main_test.go:147`, replace the /etc/hostname dependency of TestAdmin
 
 In `cmd/pricefollower/main_test.go:147`, replace the /etc/hostname dependency of TestAdminPasswordRefusedKeepsExistingAdmin_TC011 with a setup the test controls, or fail in CI when the precondition is missing.
+
+## R3-02 Share one inspection helper between the directory and file checks in `internal/store/permi
+
+Share one inspection helper between the directory and file checks in `internal/store/permissions.go` (`checkModes` lines 45-63 and `checkMode` line 74).

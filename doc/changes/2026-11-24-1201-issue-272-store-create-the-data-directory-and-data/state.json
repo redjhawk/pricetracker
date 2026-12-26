@@ -1,8 +1,9 @@
 {
   "issue": 272,
-  "stage": "triage",
+  "stage": "implement",
   "round": 3,
-  "series_start": 0,
+  "series_start": 3,
   "pr": 453,
-  "reviewed_head": "00d523eb2899d5c7800fab2738e46770850b80f9"
+  "reviewed_head": "00d523eb2899d5c7800fab2738e46770850b80f9",
+  "extra_series": 1
 }
