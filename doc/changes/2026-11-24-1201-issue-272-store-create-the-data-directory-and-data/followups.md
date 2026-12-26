@@ -13,3 +13,11 @@ Name the `0o750` parent directory mode in `internal/store/permissions.go:41` (e.
 ## R1-05 Rename `permissionError.Mode` to `Current` in `internal/store/permissions.go:21`.
 
 Rename `permissionError.Mode` to `Current` in `internal/store/permissions.go:21`.
+
+## R2-02 In `internal/store/permissions.go:69`, document that the uid comparison in checkMode predi
+
+In `internal/store/permissions.go:69`, document that the uid comparison in checkMode predicts what os.Chmod would refuse, or share one `ownedByAnotherAccount` helper between checkMode and checkModes.
+
+## R2-03 In `cmd/pricefollower/main_test.go:147`, replace the /etc/hostname dependency of TestAdmin
+
+In `cmd/pricefollower/main_test.go:147`, replace the /etc/hostname dependency of TestAdminPasswordRefusedKeepsExistingAdmin_TC011 with a setup the test controls, or fail in CI when the precondition is missing.
