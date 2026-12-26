@@ -52,3 +52,7 @@ From review comment R1-03 on #327 (`doc/todo/issue-304-r1-03.md`).
 
 The failing checks came from master, not from this change: the race job timed out on full-cost password hashing and a test helper had a data race. Fixed by #451; the pull request branch is updated from master and its checks are running again. Resume the merge.
 
+### redjhawk at 2026-12-26T23:05:31Z
+
+Conflicts with master resolved on ai-dev/issue-412 (dba2aa4): the goal choice requirements of this issue are now FR-GOAL-CHOICE-023 to 029 and TS-GOAL-CHOICE-016 to 021. Resume at the merge stage.
+
