@@ -24,6 +24,7 @@ API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md) unchanged (no endpoin
 | TS-DATA-PERM-003 | FR-DATA-PERM-005, -006, -007 | `secureDatabaseFiles`: for each of the three database file names that exists (`os.Stat`), set the mode to exactly `0600` when it differs. A missing `-wal` or `-shm` is skipped, not created. Nothing else in the data directory is touched (no walk). Owner and group are never changed. | `internal/store/permissions.go` |
 | TS-DATA-PERM-004 | FR-DATA-PERM-003 | After the pragmas and the schema, `secureDatabaseFiles` runs a second time on the open store, so the `-wal` and `-shm` files SQLite has created get `0600` even if SQLite did not copy the main file's mode (SQLite's Unix VFS normally creates them with the main database file's mode). | `internal/store/store.go` |
 | TS-DATA-PERM-005 | FR-DATA-PERM-008, -010 | A failed `chmod` returns a `permissionError` naming the path and its current mode as 4-digit octal (`%04o`), wrapping the OS error. `Open` returns it before `sql.Open`, so the database is not opened and no database file is created when the directory fails. The server, development mode and `admin-password` all call `store.Open` first (`main.go` `run`, `resetAdminPassword`) and return its error to `log.Fatal`: exit status 1, nothing listens, no password is printed, the admin account is not touched. | `internal/store/permissions.go`, `cmd/pricefollower/main.go` (unchanged) |
+| TS-DATA-PERM-008 | FR-DATA-PERM-008 | `checkModes` runs first in `Open`, before anything is created or changed: for the data directory and each existing database file whose mode differs from the wanted one, a path owned by another account (`Stat_t.Uid` ≠ effective uid, skipped for root) returns a `permissionError` with `EPERM`. A refused start therefore leaves the directory and the files as they were, including when only a database file is foreign. | `internal/store/permissions.go`, `internal/store/store.go` |
 | TS-DATA-PERM-006 | FR-DATA-PERM-007, -008 (corner case) | The mode is compared before any `chmod`: an already exact `0700`/`0600` path needs no system call that can fail, so ownership by another account does not matter. | `internal/store/permissions.go` |
 | TS-DATA-PERM-007 | FR-DATA-PERM-009, -011 | `deploy/README.md` server setup: replace the first paragraph with the ownership requirement, the modes and the start-up failure (see Documentation). | `deploy/README.md` |
 
@@ -50,7 +51,12 @@ func secureDatabaseFiles(dir string, create bool) error
 
 // setMode sets path to want when its permission bits differ.
 func setMode(path string, want os.FileMode) error
+
+// checkModes refuses a wrong-mode data path of another account before any change.
+func checkModes(dir string) error
 ```
+
+- `checkModes(dir)`: returns `nil` for root (euid 0). Otherwise `checkMode(dir, 0o700)`, then `checkMode(path, 0o600)` for each of `databaseFiles(dir)`. `checkMode`: `os.Stat` (follows symlinks); missing → `nil`; other `Stat` error → `inspect mode of <path>: %w`; exact mode → `nil`; owner uid ≠ `os.Geteuid()` → `&permissionError{..., Err: syscall.EPERM}` (same message as a failed `chmod`).
 
 - `secureDataDirectory(dir)`:
   1. `os.Stat(dir)`. Missing (`errors.Is(err, fs.ErrNotExist)`): `os.MkdirAll(filepath.Dir(dir), 0o750)` (parents as before), then `os.Mkdir(dir, 0o700)`; an `ErrExist` from a concurrent start is ignored. Another `Stat` error is returned as `create data directory: %w`.
@@ -67,12 +73,13 @@ func setMode(path string, want os.FileMode) error
 Replace `os.MkdirAll(cfg.DataDirectory, 0o750)` with:
 
 ```go
+if err := checkModes(cfg.DataDirectory); err != nil { return nil, err }
 if err := secureDataDirectory(cfg.DataDirectory); err != nil { return nil, err }
 if err := secureDatabaseFiles(cfg.DataDirectory, true); err != nil { return nil, err }
 db, err := sql.Open("sqlite", filepath.Join(cfg.DataDirectory, databaseFileName))
 ```
 
-and, after the pragmas and `Ping` (WAL is on by then) and before the schema, `secureDatabaseFiles(cfg.DataDirectory, false)`; on error `return nil, errors.Join(err, db.Close())`. The ordering gives: directory mode first, then files, then SQLite; a failure on the directory happens before any database file exists (TC-008).
+and, after the pragmas and `Ping` (WAL is on by then) and before the schema, `secureDatabaseFiles(cfg.DataDirectory, false)`; on error `return nil, errors.Join(err, db.Close())`. The ordering gives: every check first (nothing changes on a refused start), then directory mode, then files, then SQLite; a failure on the directory happens before any database file exists (TC-008).
 
 - Concurrency: the check-then-chmod steps run once at start-up in a single goroutine. Two processes starting together both converge to the same modes. After start-up the single database connection (`SetMaxOpenConns(1)`) keeps the `-wal` and `-shm` files open for the life of the process; they are created by the first write at the latest, which the second `secureDatabaseFiles` call covers for the pragma-created files. If SQLite recreates them later (the last connection closes on shutdown and removes them), they inherit the mode of the main file, which is `0600`.
 - Errors: `permissionError` is returned unchanged from `Open`, and `main.go` prints it with `log.Fatal` (timestamp prefix, stderr). No new HTTP error, no API change.
