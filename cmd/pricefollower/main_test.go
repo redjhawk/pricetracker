@@ -141,6 +141,74 @@ func TestAdminPasswordRefuses_TC011(t *testing.T) {
 	}
 }
 
+// TC-011: an existing admin account keeps its password when the command is refused.
+func TestAdminPasswordRefusedKeepsExistingAdmin_TC011(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can change the mode of any path")
+	}
+	const target = "/etc/hostname"
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Skipf("%s unavailable: %v", target, err)
+	}
+	if stat, ok := info.Sys().(*syscall.Stat_t); !ok || int(stat.Uid) == os.Geteuid() || info.Mode().Perm() != 0o644 {
+		t.Skipf("%s is not a file of another account at 0644", target)
+	}
+
+	dir := filepath.Join(t.TempDir(), "data")
+	cfg := config.Config{DataDirectory: dir, Location: time.UTC, CheckTimes: []string{"08:00"}, StaleAfter: 36 * time.Hour}
+	database, err := store.Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	users := service.New(cfg, database)
+	password, _, err := users.ResetAdminPassword(context.Background())
+	users.Close()
+	if closeErr := database.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The symbolic link makes the shared-memory file a file of another account at 0644.
+	shm := filepath.Join(dir, "pricefollower.sqlite-shm")
+	if err := os.Remove(shm); err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, shm); err != nil {
+		t.Skipf("symbolic link unavailable: %v", err)
+	}
+
+	result := runMain(t, []string{"PRICEFOLLOWER_DATA_DIR=" + dir}, "admin-password")
+	if result.exitCode == 0 {
+		t.Fatalf("admin-password succeeded: %s", result.stdout)
+	}
+	if strings.Contains(result.stdout, "Password") {
+		t.Errorf("a password was printed: %q", result.stdout)
+	}
+	if !strings.Contains(result.stderr, shm) || !strings.Contains(result.stderr, "0644") {
+		t.Errorf("error %q does not name %s and the mode 0644", result.stderr, shm)
+	}
+
+	if err := os.Remove(shm); err != nil {
+		t.Fatal(err)
+	}
+	database, err = store.Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	items := service.New(cfg, database)
+	defer items.Close()
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"username":"admin","password":"`+password+`"}`))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	httpapi.New(cfg, items).Handler().ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Errorf("login with the earlier admin password: %d %s", recorder.Code, recorder.Body.String())
+	}
+}
+
 // TC-013
 func TestAdminPasswordTightensModes_TC013(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
