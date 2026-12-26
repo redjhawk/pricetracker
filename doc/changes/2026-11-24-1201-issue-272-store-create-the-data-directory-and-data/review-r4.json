@@ -1,0 +1,18 @@
+[
+  {
+    "file": "internal/store/permissions.go",
+    "line": 58,
+    "category": "readability",
+    "body": "`skipUnreachable` is a boolean that really means 'the directory is not at 0700 yet'; it drives both the ownership refusal on line 59 and the tolerance of EACCES in checkMode. The name hides the first use, and a bool flag parameter on checkMode (line 73) makes call sites opaque. Suggest naming it `dirNeedsChmod` and keeping the EACCES tolerance in checkModes (e.g. checkMode returns the error and the caller decides), or document the coupling in one comment.",
+    "axis": "standards",
+    "id": "R4-01"
+  },
+  {
+    "file": "internal/store/permissions.go",
+    "line": 63,
+    "category": "test",
+    "body": "The R3-01 fix (own directory not at 0700 containing a foreign-owned database file must be refused before any chmod, FR-DATA-PERM-008) has no test in internal/store/permissions_test.go: the existing tests cover a foreign directory (line 181) and foreign files in an already-0700 directory (line 211), not this path, nor the skipped-EACCES branch. A regression of the fix would pass the suite; add a test case for it (the tests stage owns test files).",
+    "axis": "standards",
+    "id": "R4-02"
+  }
+]
