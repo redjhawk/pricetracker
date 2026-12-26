@@ -1,0 +1,18 @@
+[
+  {
+    "file": "internal/httpapi/main_spec_amazon_review_docs_test.go",
+    "line": 253,
+    "category": "test",
+    "body": "factory-testing-rules: TestMainSpecAmazonReview_TC012 reads the test file's own source and greps it for a phrase. It checks how the test is written, not a behaviour, and the two-literal `+` trick in the constants exists only to dodge this check. TC013 already proves the checks pass when the Claude row is implemented, so TC012 adds little and breaks on any harmless rewording or move of the constant. Suggested fix: drop TC012 and rely on TC013.",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/httpapi/main_spec_amazon_review_docs_test.go",
+    "line": 276,
+    "category": "readability",
+    "body": "The skip condition compares the subtest name to the string \"current\", so the name is both a label and control flow. Suggested fix: add a field to the table (for example `needsClaudeSpecified bool`), or build the modified case only when the phrase is present, and skip outside the loop.",
+    "axis": "standards",
+    "id": "R1-02"
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "R1-01",
+    "blocking": false,
+    "reason": "TC012 greps its own test source (line 253-260), which checks how the test is written rather than behaviour; TC013 already proves the checks pass on implemented text. It is brittle but does not hide a bug or leave a requirement unproven.",
+    "followup": "note",
+    "todo": "**Problem:** `TestMainSpecAmazonReview_TC012_NoClaudeRowStatusCheck` (`internal/httpapi/main_spec_amazon_review_docs_test.go:253`) reads the test file's own source and greps for phrases; the `\"FR-CLT-SET-014 \" + \"implemented\"` split exists only to dodge it.\n\n**Suggested work:** drop TC012 and rely on TC013's behavioural check."
+  },
+  {
+    "id": "R1-02",
+    "blocking": false,
+    "reason": "The skip at line 276 compares the subtest name to \"current\"; it works correctly, it is a readability point only.",
+    "followup": "note",
+    "todo": "**Problem:** `internal/httpapi/main_spec_amazon_review_docs_test.go:276` uses the subtest name as control flow.\n\n**Suggested work:** add a table field (e.g. `needsClaudeSpecified bool`) or only build the modified case when the phrase is present."
+  }
+]

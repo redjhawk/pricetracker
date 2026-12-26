@@ -1,0 +1,9 @@
+[
+  {
+    "id": "R1-01",
+    "blocking": false,
+    "reason": "Confirmed at doc/FUNCTIONAL_SPECIFICATIONS.md:358: the #286 status changed from 'specified' to 'implemented' in the same index row. It is a one-word status correction in a documentation index, likely accurate since #286 shipped code, with no risk to behaviour or contracts.",
+    "followup": "note",
+    "todo": "Row 'Masked secrets in Settings' in `doc/FUNCTIONAL_SPECIFICATIONS.md:358`: PR #435 (issue #289) also changed the FR-SECRET-014 status from 'specified' to 'implemented (issue #286)'. Check that #286 really shipped. Next time, put status corrections for other issues in their own maintenance change."
+  }
+]

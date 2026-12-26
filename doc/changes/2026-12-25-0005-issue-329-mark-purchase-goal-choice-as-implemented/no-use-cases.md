@@ -1,0 +1,1 @@
+Issue #329 only changes documentation: the status text of the "Purchase goal choice" row in `doc/FUNCTIONAL_SPECIFICATIONS.md` and the status line of `doc/specifications/purchase-goal-choice/functional.md` (FR-GOAL-CHOICE-020 to 022). No application behaviour changes, so there is no actor flow to describe.

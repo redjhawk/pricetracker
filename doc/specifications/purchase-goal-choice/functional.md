@@ -1,6 +1,6 @@
 # Functional specification: choose an existing purchase goal
 
-Status: ready; FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance); FR-GOAL-CHOICE-023–029 implemented (issue #412, maintenance: code and test clean-up from the issue #304 review, no behaviour change)
+Status: implemented (issue #304); FR-GOAL-CHOICE-011 pending sharing (TC-014); FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance); FR-GOAL-CHOICE-020–022 implemented (issue #329, maintenance); FR-GOAL-CHOICE-023–029 implemented (issue #412, maintenance)
 Owner: functional specification agent
 User decision/reference: GitHub issue #304 (2026-11-24) and the user's answers in the issue comments of 2026-11-24 (Q-1 A, Q-2 copy, Q-3 B, Q-4 B, Q-5 no, Q-6 B, Q-7 no, Q-8 alphabetical, Q-9 always offered; Q-10 "just the first 4 words"; Q-11 "select 'new goal' and write a new one, or select an existing one and modify the text; modifying the text of an existing one does not impact other items"). Extends [LeBoncoin purchase goal](../leboncoin-purchase-goal/functional.md).
 
@@ -52,6 +52,14 @@ The doc comment of `Store.PurchaseGoals` in `internal/store/store.go` says it re
 - **FR-GOAL-CHOICE-018** `Store.PurchaseGoals` keeps its signature, its query and its body: it still returns the goals of the owner's tracked LeBoncoin and Amazon items, with no platform filter. Check: `git diff origin/master -- internal/store/store.go` changes only the doc comment line of FR-GOAL-CHOICE-017; FR-GOAL-CHOICE-001 to 016 still hold and the existing purchase goal choice tests pass.
 - **FR-GOAL-CHOICE-019** Nothing else changes: the text of FR-GOAL-CHOICE-001 to 016, the issue #304 and #305 change records under `doc/changes/` and the files under `doc/todo/` (including `doc/todo/issue-304-r3-01.md`, which the issue does not ask to change) are unchanged. Check: outside `doc/`, `git diff --name-only origin/master` lists only `internal/store/store.go`; `gofmt -l internal/store` prints nothing; `go vet ./...`, `go test ./...` and the frontend checks pass; the operator observes no change in the application.
 
+### Specification index status (issue #329, maintenance)
+
+The Purchase goal choice row of the specification index (`doc/FUNCTIONAL_SPECIFICATIONS.md`, Subject specifications table) says `specified (issue #304)`, but the feature is delivered: FR-GOAL-CHOICE-001 to 016 are implemented except FR-GOAL-CHOICE-011. FR-GOAL-CHOICE-011 waits for sharing (FR-SHARE-004), and its test case TC-014 of issue #304 is marked `test.fixme`. The row and this file's status line must give these statuses in the short form of the other rows. The issue #373 entry stays in the row in that short form; its details stay in this file. No behaviour change.
+
+- **FR-GOAL-CHOICE-020** Once this change is delivered, the status cell of the Purchase goal choice row is exactly `implemented (issue #304); FR-GOAL-CHOICE-011 pending sharing (TC-014); FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance, no behaviour change); FR-GOAL-CHOICE-020–022 implemented (issue #329, maintenance, no behaviour change)`. The first two entries are the text issue #329 asks for. The third keeps the issue #373 entry in short form. The fourth records this change. Check: the cell equals that text and contains neither `specified` nor `Store.PurchaseGoals`. Issue #412 later appends its own entry, for FR-GOAL-CHOICE-023 to 029.
+- **FR-GOAL-CHOICE-021** The status line at the top of this file is exactly `Status: implemented (issue #304); FR-GOAL-CHOICE-011 pending sharing (TC-014); FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance); FR-GOAL-CHOICE-020–022 implemented (issue #329, maintenance)`. Check: the line equals that text. Issue #412 later appends its own entry, for FR-GOAL-CHOICE-023 to 029.
+- **FR-GOAL-CHOICE-022** Nothing else changes. In `doc/FUNCTIONAL_SPECIFICATIONS.md`, the only changed line is the Purchase goal choice row, and its Subject and Functional specification cells keep their text and link. Other rows that still say `specified (issue #NNN)` are out of scope. The text of FR-GOAL-CHOICE-001 to 019, the change records under `doc/changes/` of issues #304, #305 and #373, the files under `doc/todo/`, and the TC-014 `test.fixme` in `tests/leboncoin-purchase-goal.spec.ts` are unchanged. Check: the change's diff outside `doc/` is empty; `go vet ./...` and `go test ./...` pass; the operator observes no change in the application.
+
 ### Clean-up of the goal choice code and tests (issue #412, maintenance)
 
 Review comments R1-03, R2-02, R2-03 and R2-04 on PR #327 (issues #328, #330, #331, #332, merged into issue #412). The goal choice behaves as in FR-GOAL-CHOICE-001 to 016; the goal length limit added by the same issue is specified in [FR-PURCHASE-GOAL-010–017](../leboncoin-purchase-goal/functional.md).
@@ -73,7 +81,7 @@ Review comments R1-03, R2-02, R2-03 and R2-04 on PR #327 (issues #328, #330, #33
 
 ## Open questions
 
-None. Issue #373 needed no question: it gives the exact comment text and changes no behaviour. Issue #412 needed none for FR-GOAL-CHOICE-023–029: they change no behaviour; between the issue's two options for `withGoal` (append without sorting, or sort with a locale comparison), FR-GOAL-CHOICE-024 keeps the alphabetical placement because appending would break FR-GOAL-CHOICE-006; FR-GOAL-CHOICE-025 explains the corrected expected order.
+None. Issue #373 needed no question: it gives the exact comment text and changes no behaviour. Issue #329 needed no question either: it gives the status text and asks for documentation only. Issue #412 needed none for FR-GOAL-CHOICE-023–029: they change no behaviour; between the issue's two options for `withGoal` (append without sorting, or sort with a locale comparison), FR-GOAL-CHOICE-024 keeps the alphabetical placement because appending would break FR-GOAL-CHOICE-006; FR-GOAL-CHOICE-025 explains the corrected expected order.
 
 ## Traceability
 
@@ -81,4 +89,5 @@ None. Issue #373 needed no question: it gives the exact comment text and changes
 - [Multiple users and login](../multi-user-login/functional.md) FR-MODE-001, FR-SHARE-004, FR-SHARE-005.
 - [Responsive layout](../responsive-layout/functional.md) FR-RESPONSIVE-010.
 - Issue #373 (review R3-01 on PR #327, `doc/todo/issue-304-r3-01.md`): the `Store.PurchaseGoals` doc comment said "LeBoncoin items" though Amazon items are included since issue #305 → FR-GOAL-CHOICE-017 to 019. No behaviour change. Change folder: [issue 373](../../changes/2026-11-27-2251-issue-373-fix-stale-doc-comment-on-store-purchaseg/issue.md).
+- Issue #329 (review R1-04 on PR #327, `doc/todo/issue-304-r1-04.md`): the specification index still said `specified (issue #304)` for the delivered feature → FR-GOAL-CHOICE-020 to 022. No behaviour change. Change folder: [issue 329](../../changes/2026-12-25-0005-issue-329-mark-purchase-goal-choice-as-implemented/issue.md).
 - Issue #412 (issues #328, #330, #331, #332; review R1-03, R2-02, R2-03, R2-04 on PR #327, `doc/todo/issue-304-r1-03.md`, `-r2-02.md`, `-r2-03.md`, `-r2-04.md`) → FR-GOAL-CHOICE-023 to 029. No behaviour change. Change folder: [issue 412](../../changes/2026-12-25-0438-issue-412-purchase-goal-limit-it-to-3-lines-and-30/issue.md).

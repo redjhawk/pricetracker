@@ -1,0 +1,7 @@
+[
+  {"id": "R1-01", "blocking": false, "reason": "TC-001 pins the exact postcondition literal, which contains `internal/httpapi/main_spec_fr39_docs_test.go`, so together with the os.Stat of that file the case is proven; only the regular-file check and the extraction are missing, and a directory with a _test.go name is not a realistic risk.", "followup": "note", "todo": "TC-007 in `internal/httpapi/uc_amz_bret_007_docs_test.go:156` hard-codes the file name. Extract the backtick `_test.go` token from `ucBRET007LastPost`, check the `internal/httpapi/` prefix, and check `info.Mode().IsRegular()`, as TS-AMZ-BRET-011 describes."},
+  {"id": "R1-02", "blocking": false, "reason": "TC-006 re-checks the FR-39 row that the #381 tests already check; duplication only, no wrong behaviour.", "followup": "note", "todo": "`internal/httpapi/uc_amz_bret_007_docs_test.go:145` duplicates the FR-39 row checks of `main_spec_fr39_docs_test.go`; reuse its phrase constants or drop the duplicate."},
+  {"id": "R1-03", "blocking": false, "reason": "TC-004 asks that preconditions, main flow and alternatives stay unchanged; full-text comparison is a valid way to prove it, if strict.", "followup": "none"},
+  {"id": "R1-04", "blocking": false, "reason": "Same as R1-01: the postcondition path is pinned by the exact literal checked in TC-001, so the postcondition cannot name another file without TC-001 failing.", "followup": "none"},
+  {"id": "R1-05", "blocking": false, "reason": "Overlapping tests TC-001 and TC-003 are harmless; each maps to its own test case.", "followup": "none"}
+]

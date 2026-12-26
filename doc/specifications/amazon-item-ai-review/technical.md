@@ -369,3 +369,65 @@ None. No CI, script, dependency, `playwright.config.ts` or `vite.config.ts` chan
 ### Unresolved questions
 
 None.
+
+## Checks of issue #370 do not freeze other rows (issue #444, TS-AMZ-ITEM-AIR-020)
+
+Functional row: FR-AMZ-ITEM-AIR-043. Test cases: `doc/changes/2026-12-25-0217-issue-444-370-drop-stale-status-assertion-in-tc-0/testcases.md`, TC-001–005 (numbered within issue #444; written below as TC-444-001–005). No use case (`no-use-cases.md`). This section supersedes TC-370-009 and the "Claude token settings row keeps `FR-CLT-SET-014 specified (issue #305)`" part of TS-AMZ-ITEM-AIR-019 above: those two no longer hold as a check, and FR-AMZ-ITEM-AIR-042 only says the row is out of scope of #370.
+
+### Tiers
+
+- Tests only. Backend production code, frontend, API (`API_SPECIFICATION.md` stays as is), database, migrations, configuration: **not affected** (no behaviour change). The main functional specification `doc/FUNCTIONAL_SPECIFICATIONS.md` is not edited.
+- No data at risk and no irreversible step; rollback is reverting the commit. Single component, no cross-component contract file.
+
+### Requirement mapping
+
+| Technical ID | Functional IDs | Technical solution | Files |
+| --- | --- | --- | --- |
+| TS-AMZ-ITEM-AIR-020 | FR-AMZ-ITEM-AIR-043 | In `main_spec_amazon_review_docs_test.go`: (1) delete `TestMainSpecAmazonReview_TC009_ClaudeTokenRowUnchanged`, the only check on the Claude token settings row; no other test reads another row's status, and no replacement check on that row is added. (2) Make the checks of FR-AMZ-ITEM-AIR-037 to 042 runnable on a given main-specification text: each `TestMainSpecAmazonReview_TC0NN_*` that reads `mainSpec(t)` (TC001 to TC007) keeps its name and becomes a one-line call to a function `checkTC0NN(t, spec string)` holding the same assertions on `spec` instead of `mainSpec(t)`; TC008, TC010 and TC011 read other files and stay as they are. (3) Add one test that applies all those `check` functions to the real text and to a copy in which the Claude row has `implemented` in place of `specified` (see below). | `internal/httpapi/main_spec_amazon_review_docs_test.go` |
+
+### Files to change
+
+- `internal/httpapi/main_spec_amazon_review_docs_test.go` (tests stage). The only file outside `doc/`; no production code under `cmd/`, `config/` or `internal/` changes.
+- `doc/specifications/amazon-item-ai-review/technical.md` (this section). `functional.md` and the change's `testcases.md` are already written.
+
+### Design of the checks
+
+- The modified text is built in memory (`strings.Replace` on the string read by `mainSpec(t)`), not as a file on disk: the checks take text, so no temporary file is needed, and the document on disk is never touched. The replaced and the replacement phrases are built from two literals joined with `+` (for example `"FR-CLT-SET-014 " + "specified (issue #305)"`), so that the test file never contains the whole phrase and TC-444-001 (a search of the file source for the whole phrase) cannot match the test itself.
+- TC-444-003: the replacement only proves something when the text contains the old phrase. When a later issue has already marked FR-CLT-SET-014 implemented, the phrase is gone and the test skips the modified-text case with `t.Skip` instead of failing, so it does not freeze the row again. TC-444-002 (real text) always runs.
+- The `check` functions take `t *testing.T` and run as `t.Run` subtests on both texts, so a failure names the check and the text.
+- TC-444-001: the test reads its own source (`main_spec_amazon_review_docs_test.go`, relative path, read with `readDoc`) and fails when it contains the whole phrase `FR-CLT-SET-014 specified (issue #305)` (assembled from two literals) or `FR-CLT-SET-014 implemented`. The replacement of TC-444-003 uses the same two-literal phrase on the whole text, so it needs no row name; it must replace every occurrence of the phrase (the FR-43 row and the Claude row), which the checks accept because TC004 only requires `FR-CLT-SET-014` in the FR-43 row.
+- TC-444-004: part of the unchanged TC007 check (row prefix, `FR-AMZ-ITEM-AIR-035–036 implemented (issue #371:` and the FR-AMZ-ITEM-AIR-041 ending, no `specified (issue #305)`), applied to both texts. The `specified (issue #305)` absence check in TC007 is limited to the Amazon row, so the Claude row in the second text does not trip it.
+- TC-444-005 is the pipeline: `gofmt -l .`, `go vet ./...` and `go test ./...` pass, and the diff against master lists the test file, the documents of this change and this section only. It is not a Go test; no new test file.
+
+### Test files per test case
+
+| Test case | Test file and notes |
+| --- | --- |
+| TC-444-001 | `internal/httpapi/main_spec_amazon_review_docs_test.go`, new test `TestMainSpecAmazonReview_TC012_NoClaudeRowStatusCheck`: source search described above. |
+| TC-444-002 | Same file, `TestMainSpecAmazonReview_TC013_ChecksPassOnCurrentAndModifiedText`, subtests on the real text. |
+| TC-444-003 | Same test, subtests on the modified text (`implemented` in the Claude row). |
+| TC-444-004 | Same test; the TC007 subtests on both texts cover the Amazon row prefix and ending. |
+| TC-444-005 | No new test: `gofmt -l .`, `go vet ./...`, `go test ./...` unchanged. |
+
+The existing tests TC001 to TC011 keep their names and numbers except TC009, which is deleted (its number is not reused; the new tests are TC012 and TC013).
+
+### Refactoring
+
+Extracting `check` functions from the existing tests is needed to run the same assertions on a modified text (TC-444-003). Scope: the six or seven tests of this one file, assertions moved without change; risk: a typo that weakens an assertion, covered by the tests stage proving each check by fault injection (it fails on the old document text, e.g. `specified, issue #305` in the heading). Nothing outside the file is refactored.
+
+### TDD note
+
+This change only edits tests for behaviour already on the base branch: no manual step for the TDD red gate is needed. The tests stage proves the tests by fault injection and records it in `no-tests.md`: TC-444-001 by restoring the old assertion (it must then fail), TC-444-003 by putting back an assertion on the Claude row inside one of the `check` functions (it must then fail on the modified text).
+
+### Manual steps for the owner
+
+None. No CI, script, dependency, `playwright.config.ts` or `vite.config.ts` change.
+
+### Risks
+
+- A future issue that edits the Claude row in a way these checks do not anticipate: they read no other row than FR-43 (TC004) and the Amazon row (TC007), so they pass whatever that row says.
+- A check function that silently loses an assertion in the extraction: covered by the fault injection above.
+
+### Unresolved questions
+
+None.

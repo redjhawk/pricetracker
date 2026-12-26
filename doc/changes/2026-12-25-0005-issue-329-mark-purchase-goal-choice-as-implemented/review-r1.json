@@ -1,0 +1,26 @@
+[
+  {
+    "file": "internal/docs/status_test.go",
+    "line": 78,
+    "category": "test",
+    "body": "TestPurchaseGoalChoiceIndexStatus_TC001_NoSpecifiedOrStoreMention is redundant: the exact equality on wantIndexStatus in the previous test already fails whenever the cell contains 'specified (' or 'Store.PurchaseGoals'. Drop it, or keep only the exact-match test (factory-testing-rules: one behaviour per test, no duplicated assertions).",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/docs/status_test.go",
+    "line": 10,
+    "category": "readability",
+    "body": "wantIndexStatus and wantStatusLine repeat the same long status text, which differs only in the maintenance wording. Build them from shared fragments, or add a comment saying why they differ, so a future status edit touches one place.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "internal/docs/status_test.go",
+    "line": 107,
+    "category": "nit",
+    "body": "The test asserts on the exact markdown text of a documentation file. This is brittle, but it is the only check available for a documentation-only issue, so this is a note and not a violation. The `Status lines` message prints a slice with %q, which is harder to read than printing one string.",
+    "axis": "standards",
+    "id": "R1-03"
+  }
+]

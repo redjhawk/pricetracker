@@ -1,0 +1,42 @@
+[
+  {
+    "file": "doc/specifications/settings-secret-masking/functional.md",
+    "line": 38,
+    "category": "spec",
+    "body": "Issue #288 asks that the documents make clear that the Claude 1024-character limit applies to the trimmed value. FR-SECRET-015 (added here) says so: \"surrounding whitespace ... never makes the token too long\". But the FR-SECRET-014 row, which this diff edits, still ends its Behaviour cell with \"A non-empty input longer than the maximum is still rejected as before.\" Read literally, that keeps the ambiguity the issue reports: \"<2000 spaces>\" + a 100-character token is a non-empty input longer than 1024 characters, and it is accepted (TC-001). UC-SECRET-007 line 31 has the same problem (\"an input longer than the maximum that contains any other character is still refused as before ... FR-CLT-SET-004\"). Suggested fix: change the sentence to \"A LeBoncoin input that is not whitespace only and is longer than 8192 characters, or a Claude token longer than 1024 characters after trimming, is still rejected as before (FR-SECRET-015).\" Make the same change to UC-SECRET-007's \"Too long and not whitespace only\" alternative.",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "doc/specifications/settings-secret-masking/technical.md",
+    "line": 259,
+    "category": "spec",
+    "body": "FR-SECRET-017 / TS-SECRET-022 replace the clause in the API paragraph. The new sentence reads \"untouched whatever its length , that the 8192-character session limit ...\". There is a stray space before the comma, left over from the edit. Since the reworded sentence is the whole deliverable of this documentation-only issue, fix it: \"whatever its length, that the 8192-character ...\". TC-006 does not depend on this text, so the tests are unaffected.",
+    "axis": "spec",
+    "id": "R1-02"
+  },
+  {
+    "file": "internal/service/claude_limit_docs_test.go",
+    "line": 86,
+    "category": "test",
+    "body": "factory-testing-rules: TestClaudeLimit_TC007_BothDocumentsKeepTheTrimmedLimitWording only checks that the whole document contains \"1024\" and \"applies to the trimmed value\" anywhere. Both strings are already asserted more precisely by TC005 and TC006, and in a large document they can match unrelated text. The test is close to tautological. Drop it, or scope it to the relevant bullet or paragraph with the existing helpers.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "internal/service/claude_limit_docs_test.go",
+    "line": 57,
+    "category": "test",
+    "body": "The tests pin exact prose of Markdown documents (full sentences, \"never makes it too long\"). Any harmless rewording breaks them, and they check wording rather than behaviour. Keep them to a few key phrases, or rely on the behavioural tests in internal/httpapi/claude_limit_test.go for the contract.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/service/claude_limit_docs_test.go",
+    "line": 1,
+    "category": "nit",
+    "body": "These tests read repository documents but sit in package service, which has no relation to them. If an existing docs-check location exists, move them there. Otherwise this is fine.",
+    "axis": "standards",
+    "id": "R1-05"
+  }
+]
