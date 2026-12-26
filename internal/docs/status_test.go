@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	wantIndexStatus = "implemented (issue #304); FR-GOAL-CHOICE-011 pending sharing (TC-014); FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance, no behaviour change); FR-GOAL-CHOICE-020–022 implemented (issue #329, maintenance, no behaviour change)"
-	wantStatusLine  = "Status: implemented (issue #304); FR-GOAL-CHOICE-011 pending sharing (TC-014); FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance); FR-GOAL-CHOICE-020–022 implemented (issue #329, maintenance)"
+	wantIndexStatus = "implemented (issue #304); FR-GOAL-CHOICE-011 pending sharing (TC-014); FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance, no behaviour change); FR-GOAL-CHOICE-020–022 implemented (issue #329, maintenance, no behaviour change); FR-GOAL-CHOICE-023–029 implemented (issue #412, maintenance, no behaviour change)"
+	wantStatusLine  = "Status: implemented (issue #304); FR-GOAL-CHOICE-011 pending sharing (TC-014); FR-GOAL-CHOICE-017–019 implemented (issue #373, maintenance); FR-GOAL-CHOICE-020–022 implemented (issue #329, maintenance); FR-GOAL-CHOICE-023–029 implemented (issue #412, maintenance)"
 )
 
 func repoRoot(t *testing.T) string {

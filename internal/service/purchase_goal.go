@@ -7,6 +7,7 @@ import (
 	"log"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // baseLetters maps lower-case Latin letters with diacritics and ligatures to
@@ -32,6 +33,28 @@ func compareGoals(a, b string) int {
 		strings.Compare(lowerA, lowerB),
 		strings.Compare(a, b),
 	)
+}
+
+const (
+	maxGoalLines     = 3
+	maxGoalChars     = 300
+	goalLimitMessage = "The purchase goal must have at most 3 lines and 300 characters."
+)
+
+// lineBreaks turns every "\r\n" and "\r" line break into "\n".
+var lineBreaks = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+
+// validateGoal refuses a trimmed goal above 3 lines or 300 characters (code points).
+func validateGoal(goal string) error {
+	goal = strings.TrimSpace(goal)
+	if goal == "" {
+		return nil
+	}
+	lines := strings.Count(lineBreaks.Replace(goal), "\n") + 1
+	if utf8.RuneCountInString(goal) > maxGoalChars || lines > maxGoalLines {
+		return &Error{Status: 400, Code: "INVALID_PURCHASE_GOAL", Message: goalLimitMessage}
+	}
+	return nil
 }
 
 // PurchaseGoals returns the requester's existing purchase goals in alphabetical order.
@@ -61,6 +84,9 @@ func (s *Service) SetPurchaseGoal(ctx context.Context, id, goal string) (string,
 	goal = strings.TrimSpace(goal)
 	if goal == listing.PurchaseGoal {
 		return goal, false, false, nil
+	}
+	if err := validateGoal(goal); err != nil {
+		return "", false, false, err
 	}
 	found, err := s.store.SetPurchaseGoal(ctx, id, goal)
 	if err != nil {

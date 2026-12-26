@@ -1,0 +1,42 @@
+[
+  {
+    "file": "src/purchaseGoalChoice.ts",
+    "line": 38,
+    "category": "standard",
+    "body": "AGENTS.md: refactoring must stay in its own commit/PR, and the factory rule says to keep the change to what the issue asks. The hunk replaces the server-mirroring compareGoals/baseLetters sort with an Intl.Collator-based comesAfter/withGoal insertion. This has nothing to do with the goal limit and changes behaviour (collation now depends on ICU, and the old code mirrored the Go compareGoals on purpose). Revert it, or split it into its own change.",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "src/purchaseGoalChoice.ts",
+    "line": 59,
+    "category": "standard",
+    "body": "Same scope rule: the usePurchaseGoals rewrite (shared load(setFailedOnError) with a boolean flag parameter, reload via load(false)) is an unrelated refactor of the hook. The boolean flag parameter is also a readability smell. Revert it or move it to a separate change.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "src/components/AddItemModal.tsx",
+    "line": 30,
+    "category": "nit",
+    "body": "`submitting ||` in the submit() guard is not needed for the limit. Only the `overLimit` guard belongs to this change; the double-submit guard is an unrelated behaviour change.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "src/components/PurchaseGoalChoice.tsx",
+    "line": 47,
+    "category": "simplify",
+    "body": "The two TextAreas repeat the same trio of props (helperText with goalLimitHint, invalid={!isGoalWithinLimit(value.text)}, invalidText). Compute `const tooLong = !isGoalWithinLimit(value.text)` once, or pass shared limit props, so the rule is not duplicated.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "src/purchaseGoalLimit.ts",
+    "line": 9,
+    "category": "readability",
+    "body": "The hand-written Unicode whitespace class that mirrors Go's strings.TrimSpace is a long magic string, and the 3/300 limits and the message are duplicated between Go and TS. The comment helps, but it is fragile. Consider keeping the whitespace list short and documenting it in the technical spec, or having the server return the limits.",
+    "axis": "standards",
+    "id": "R1-05"
+  }
+]

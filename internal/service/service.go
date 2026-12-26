@@ -257,6 +257,9 @@ func (s *Service) Add(ctx context.Context, rawURL, purchaseGoal string) (model.I
 	default:
 		return model.Item{}, &Error{Status: 422, Code: "UNSUPPORTED_LISTING", Message: "This listing is outside the supported Amazon euro marketplaces and LeBoncoin listings."}
 	}
+	if err := validateGoal(itemListing.PurchaseGoal); err != nil {
+		return model.Item{}, err
+	}
 	itemListing.OwnerID = ownerFrom(ctx)
 	exists, err := s.store.IsCanonicalTracked(ctx, itemListing.OwnerID, canonical)
 	if err != nil {

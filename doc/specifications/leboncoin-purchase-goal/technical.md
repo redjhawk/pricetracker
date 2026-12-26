@@ -1,7 +1,7 @@
 # Technical specification: LeBoncoin purchase goal
 
-Status: ready
-Functional specification: [functional.md](functional.md) (ready, FR-PURCHASE-GOAL-001–009, decisions D-1–D-7)
+Status: ready; goal length limit (issue #412) specified in the last section
+Functional specification: [functional.md](functional.md) (ready, FR-PURCHASE-GOAL-001–017, decisions D-1–D-7)
 API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), section "LeBoncoin purchase goal (2026-10-04)"
 
 ## Requirement mapping
@@ -66,3 +66,65 @@ Risks: rerun flag must not loop (it is set only by a goal change and cleared bef
 - QA: real add with goal, edit, clear, review pending after save with token, without token.
 
 Unresolved questions: none.
+
+## Issue #412: goal length limit (FR-PURCHASE-GOAL-010–017)
+
+Supersedes TS-PURCHASE-GOAL-007 (no length validation). Test cases: [issue #412 testcases.md](../../changes/2026-12-25-0438-issue-412-purchase-goal-limit-it-to-3-lines-and-30/testcases.md) (TC-001–TC-018). Tiers: backend and frontend both change; one repository, one API contract in `API_SPECIFICATION.md` (section "Purchase goal limit (issue #412)"), so no separate `contract.md`.
+
+### Requirement mapping
+
+| Technical ID | Functional IDs | Technical solution |
+| --- | --- | --- |
+| TS-PURCHASE-GOAL-011 | FR-PURCHASE-GOAL-010, -011 | Backend rule `validateGoal(goal string) error` in `internal/service/purchase_goal.go`: `goal = strings.TrimSpace(goal)`; empty → `nil`; characters = `utf8.RuneCountInString(goal)` (code points; `\r\n` counts two); lines = number of line breaks + 1, where a line break is `\r\n`, `\r` or `\n` (replace `\r\n` and `\r` by `\n`, then `strings.Count(…, "\n") + 1`). More than 300 characters or more than 3 lines → `&Error{Status: 400, Code: "INVALID_PURCHASE_GOAL", Message: goalLimitMessage}` with `goalLimitMessage = "The purchase goal must have at most 3 lines and 300 characters."`. Constants `maxGoalLines = 3`, `maxGoalChars = 300`. |
+| TS-PURCHASE-GOAL-012 | FR-PURCHASE-GOAL-012 | `Service.Add`: after the URL is classified as valid (invalid and unsupported URL errors keep priority) and before `IsCanonicalTracked`, `validateGoal(purchaseGoal)`; on error return it, so nothing is inserted, no check or review starts and no goal row exists. Same for Amazon and LeBoncoin. |
+| TS-PURCHASE-GOAL-013 | FR-PURCHASE-GOAL-013, -014 | `Service.SetPurchaseGoal`: order is ownership/404, trim, **equal to stored → unchanged (no error, no write, no review, even above the limit)**, then `validateGoal`, then the existing write and review start. Clearing (`""`) passes the rule. Stored goals are never read for validation, rewritten or cut: no migration, no startup scan. |
+| TS-PURCHASE-GOAL-014 | FR-PURCHASE-GOAL-014 | Reading, review input (`listing.PurchaseGoal`) and `PurchaseGoals()` are unchanged, so an over-limit stored goal is shown, sent and listed in full. |
+| TS-PURCHASE-GOAL-015 | FR-PURCHASE-GOAL-007, -010 | `maxGoalBodyBytes` (1 MiB, `internal/httpapi/purchase_goal.go`, `internal/httpapi/server.go`) stays as the transport cap (`413 REQUEST_TOO_LARGE`); its comment is kept ("not a goal length rule"). A 10 kB goal now gets `400 INVALID_PURCHASE_GOAL`. |
+| TS-PURCHASE-GOAL-016 | FR-PURCHASE-GOAL-010, -011, -016 | Client rule in new `src/purchaseGoalLimit.ts`: `export const goalLimitMessage` (same text), `export const goalLimitHint = "At most 3 lines and 300 characters."`, `export function isGoalWithinLimit(text: string): boolean`. It trims with the same whitespace set as Go's `strings.TrimSpace` (`[\s\u0085]` without `\uFEFF`, as a regular expression constant), counts `[...trimmed].length` (code points) and lines with `trimmed.split(/\r\n|\r|\n/).length`. Results equal the Go function for TC-001/TC-002 inputs (same literal table in both tests). |
+| TS-PURCHASE-GOAL-017 | FR-PURCHASE-GOAL-015, -016 | `PurchaseGoalChoice.tsx`: the text field (free-text `TextArea`, or "Goal text" `TextArea` of the choice mode) gets `invalid={!isGoalWithinLimit(value.text)}` and `invalidText={goalLimitMessage}` (Carbon shows `invalidText` instead of `helperText`), the text is never cut (no `maxCount`, no `maxLength`). Helper texts: free-text mode `` `${helperText} ${goalLimitHint}` `` (the `helperText` prop, unchanged `"Sent to the AI review, e.g. what you will use the item for."`, gives H1); choice mode `"Changes apply to this item only. " + goalLimitHint` (H2); the drop-down's own helper text is unchanged. In choice mode with "No goal" the text field is not rendered, so the limit does not apply. |
+| TS-PURCHASE-GOAL-018 | FR-PURCHASE-GOAL-016, -017 | New `goalOverLimit(goals: GoalsState, choice: GoalChoice): boolean` in `src/purchaseGoalChoice.ts` = `!isGoalWithinLimit(goalToSave(goals, choice))` (loading and "No goal" give `""`, so false). `AddItemModal.tsx`: `primaryButtonDisabled={submitting \|\| goalOverLimit(goals.state, choice)}` and a guard at the top of `submit()` (so Enter or a stray call sends nothing). `PurchaseGoal.tsx`: **Save goal** `disabled={saving \|\| overLimit \|\| draft.trim() === goal}` and the same guard in `save()`. A server refusal (`400`) goes through the existing error paths ("Could not add item" subtitle, "Could not save purchase goal" subtitle), which keep URL, option and text and already show the API `message`. |
+
+### API
+
+Defined in `API_SPECIFICATION.md`, section "Purchase goal limit (issue #412)":
+
+- `POST /api/v1/items` and `PUT /api/v1/items/{id}/purchase-goal`: new `400 INVALID_PURCHASE_GOAL`, message `The purchase goal must have at most 3 lines and 300 characters.`, same `{ "error": { "code", "message" } }` shape as the other errors (`writeError`).
+- Compatibility: a goal within the limit behaves as before; clients that send longer goals now get a `400`. Stored goals are untouched. `GET` responses unchanged.
+
+### Persistence, migrations, concurrency, errors
+
+- Schema, data, migrations: not affected. No data at risk: over-limit goals stored before this change are kept as is (FR-PURCHASE-GOAL-014).
+- Concurrency: validation is a pure function run before any write; no new lock. A concurrent `PUT` is unaffected.
+- Errors: `*service.Error` with status 400 is already rendered by `serviceError`; no change in `internal/httpapi`.
+
+### Files to change
+
+- Backend: `internal/service/purchase_goal.go` (`validateGoal`, `SetPurchaseGoal`), `internal/service/service.go` (`Add`). `internal/httpapi/*`: no code change.
+- Frontend: `src/purchaseGoalLimit.ts` (new), `src/purchaseGoalChoice.ts` (`goalOverLimit`), `src/components/PurchaseGoalChoice.tsx`, `src/components/AddItemModal.tsx`, `src/components/PurchaseGoal.tsx`.
+- Documentation: `API_SPECIFICATION.md` (done in this stage), this file, `README.md` only if it states goal rules (none found).
+
+### Tests
+
+| Test case | Test file | Notes |
+| --- | --- | --- |
+| TC-001 | `internal/service/purchase_goal_limit_test.go` (new) | Table test of `validateGoal` (error code and message on refusals). |
+| TC-002 | `tests/leboncoin-purchase-goal.spec.ts` | Browser-less Playwright test importing `isGoalWithinLimit` from `../src/purchaseGoalLimit`, with the literal table of TC-001. |
+| TC-003 – TC-006, TC-008 | `internal/httpapi/purchase_goal_limit_test.go` (new) | Real service and SQLite through `newSettingsServer` (as `purchase_goal_choice_test.go`), listing fetch doubles, fake reviewer. |
+| TC-007, TC-009 | `internal/httpapi/purchase_goal_limit_test.go` | Over-limit goal inserted through the store; restart = a new server on the same database file. |
+| TC-010 | `internal/httpapi/purchase_goal_limit_test.go` | 10 kB goal on POST and PUT; a body above 1 MiB keeps `413`. |
+| TC-011 – TC-018 | `tests/leboncoin-purchase-goal.spec.ts` (extended) | Mock helpers of the file; no new spec file, because `testMatch` of `playwright.config.ts` is owner-only (manual follow-up: none needed). |
+
+The existing tests that send long goals (the ~10 kB goal of TS-PURCHASE-GOAL-007 and any others) must be updated by the tests stage to the new rule; they are outside the "behaviour already on the base branch" exception since the behaviour changes.
+
+### Refactoring
+
+None for the limit.
+
+### Manual follow-ups
+
+None. No CI, dependency, `scripts/`, `deploy/`, `vite.config.ts` or `playwright.config.ts` change is needed.
+
+### Risks
+
+- Client and server counts must agree (emoji, `\r\n`, whitespace): guarded by the same literal table in TC-001 and TC-002.
+- Pre-existing over-limit goals make **Save goal** unavailable until the user edits (specified, FR-PURCHASE-GOAL-016).
