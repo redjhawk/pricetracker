@@ -25,3 +25,7 @@ In `cmd/pricefollower/main_test.go:147`, replace the /etc/hostname dependency of
 ## R3-02 Share one inspection helper between the directory and file checks in `internal/store/permi
 
 Share one inspection helper between the directory and file checks in `internal/store/permissions.go` (`checkModes` lines 45-63 and `checkMode` line 74).
+
+## R4-01 Rename `skipUnreachable` to something like `dirNeedsChmod` in `internal/store/permissions.
+
+Rename `skipUnreachable` to something like `dirNeedsChmod` in `internal/store/permissions.go:58`, or let `checkMode` (line 73) return the EACCES error and let the caller decide, to remove the bool flag parameter.

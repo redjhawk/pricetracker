@@ -1,0 +1,16 @@
+[
+  {
+    "id": "R4-01",
+    "blocking": false,
+    "reason": "Naming/readability only; the behaviour of skipUnreachable is correct and the reviewer names no defect.",
+    "followup": "note",
+    "todo": "Rename `skipUnreachable` to something like `dirNeedsChmod` in `internal/store/permissions.go:58`, or let `checkMode` (line 73) return the EACCES error and let the caller decide, to remove the bool flag parameter."
+  },
+  {
+    "id": "R4-02",
+    "blocking": true,
+    "fix": "tests",
+    "reason": "permissions_test.go covers a foreign directory (TC008, line 180) and foreign files in a 0700 directory (TC009, line 210), but no test covers an own directory not at 0700 holding a foreign-owned database file, the R3-01 fix path of FR-DATA-PERM-008; a regression would pass.",
+    "followup": "none"
+  }
+]
