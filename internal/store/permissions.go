@@ -53,16 +53,14 @@ func checkModes(dir string) error {
 		// secureDataDirectory reports a data path that is not a directory.
 		return nil
 	}
-	if info.Mode().Perm() != dataDirectoryMode {
-		if !ownedByProcess(info) {
-			return &permissionError{Path: dir, Mode: info.Mode().Perm(), Want: dataDirectoryMode, Err: syscall.EPERM}
-		}
-		// The process can fix the directory; its files may not be reachable
-		// before it is 0700, so secureDatabaseFiles checks them afterwards.
-		return nil
+	// An own directory that is not 0700 may not be enterable yet; its files
+	// that cannot be inspected are left to secureDatabaseFiles after the chmod.
+	skipUnreachable := info.Mode().Perm() != dataDirectoryMode
+	if skipUnreachable && !ownedByProcess(info) {
+		return &permissionError{Path: dir, Mode: info.Mode().Perm(), Want: dataDirectoryMode, Err: syscall.EPERM}
 	}
 	for _, path := range databaseFiles(dir) {
-		if err := checkMode(path, databaseFileMode); err != nil {
+		if err := checkMode(path, databaseFileMode, skipUnreachable); err != nil {
 			return err
 		}
 	}
@@ -70,10 +68,14 @@ func checkModes(dir string) error {
 }
 
 // checkMode returns a permissionError when path exists with another mode than
-// want and is owned by another account; a missing path is accepted.
-func checkMode(path string, want os.FileMode) error {
+// want and is owned by another account; a missing path is accepted, and so is a
+// path that cannot be inspected for lack of permission when skipUnreachable.
+func checkMode(path string, want os.FileMode, skipUnreachable bool) error {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if skipUnreachable && errors.Is(err, fs.ErrPermission) {
 		return nil
 	}
 	if err != nil {
