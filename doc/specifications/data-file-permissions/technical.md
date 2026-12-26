@@ -56,10 +56,10 @@ func setMode(path string, want os.FileMode) error
   1. `os.Stat(dir)`. Missing (`errors.Is(err, fs.ErrNotExist)`): `os.MkdirAll(filepath.Dir(dir), 0o750)` (parents as before), then `os.Mkdir(dir, 0o700)`; an `ErrExist` from a concurrent start is ignored. Another `Stat` error is returned as `create data directory: %w`.
   2. Not a directory: error `data directory <path> is not a directory`.
   3. `setMode(dir, 0o700)`.
-- `setMode(path, want)`: `info, err := os.Stat(path)` (follows a symlink to the real file); `info.Mode().Perm() == want` → `nil`; else `os.Chmod(path, want)`; on error return `&permissionError{Path: path, Mode: info.Mode().Perm(), Want: want, Err: err}`. Setuid/setgid/sticky bits are not compared and not changed by the comparison; `os.Chmod(path, want)` clears them, which is intended for these paths.
+- `setMode(path, want)`: `info, err := os.Stat(path)` (follows a symlink to the real file; a `Stat` error is returned as `inspect mode of <path>: %w`); `info.Mode().Perm() == want` → `nil`; else `os.Chmod(path, want)`; on error return `&permissionError{Path: path, Mode: info.Mode().Perm(), Want: want, Err: err}`. Setuid/setgid/sticky bits are not compared and not changed by the comparison; `os.Chmod(path, want)` clears them, which is intended for these paths.
 - `permissionError.Error()`: `cannot set mode <want %04o> on <path> (current mode <%04o>): <os error>` (for example `cannot set mode 0700 on /var/lib/pricefollower (current mode 0770): operation not permitted`). It has `Unwrap`. The text names the path and the current mode in octal (FR-DATA-PERM-010).
 - `secureDatabaseFiles(dir, create)`:
-  1. When `create` and `dir/pricefollower.sqlite` does not exist: `os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)`, close it (`ErrExist` ignored). Error: `create database file: %w`.
+  1. When `create` (helper `createDatabaseFile`): `os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)`, close it; `ErrExist` (the file, or a symlink, already exists) is ignored. Error: `create database file: %w`.
   2. For each of `databaseFiles(dir)`: `os.Stat`; `ErrNotExist` → skip; else `setMode(path, 0o600)`. The first error is returned.
 
 ### `internal/store/store.go` (`Open`)

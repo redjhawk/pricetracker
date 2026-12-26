@@ -1,6 +1,6 @@
 # Functional specification: Data directory and database readable by the service user only
 
-Status: specified (issue #272)
+Status: implemented (issue #272)
 Owner: functional specification agent
 User decision/reference: GitHub issue #272 ("Store: create the data directory and database files readable by the service user only"); the owner's comment of 2026-12-25 answers question 1 with option a): when a mode cannot be set, the program does not start and its error names the path and its current mode, for the server, development mode and the `admin-password` command (FR-DATA-PERM-008, 010, 011).
 
