@@ -1,0 +1,9 @@
+[
+  {
+    "id": "R5-01",
+    "blocking": false,
+    "reason": "Naming nit: the reviewer itself states the shadowed variables behave correctly; readability only.",
+    "followup": "note",
+    "todo": "Rename the loop-scoped `info` in `internal/store/permissions.go:64` to `fileInfo` so it does not shadow the directory's `info`."
+  }
+]

@@ -29,3 +29,7 @@ Share one inspection helper between the directory and file checks in `internal/s
 ## R4-01 Rename `skipUnreachable` to something like `dirNeedsChmod` in `internal/store/permissions.
 
 Rename `skipUnreachable` to something like `dirNeedsChmod` in `internal/store/permissions.go:58`, or let `checkMode` (line 73) return the EACCES error and let the caller decide, to remove the bool flag parameter.
+
+## R5-01 Rename the loop-scoped `info` in `internal/store/permissions.go:64` to `fileInfo` so it do
+
+Rename the loop-scoped `info` in `internal/store/permissions.go:64` to `fileInfo` so it does not shadow the directory's `info`.
