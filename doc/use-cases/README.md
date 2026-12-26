@@ -125,6 +125,13 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-LBC-REN-013 — Follow the operator guide to renew the session](leboncoin-session-renewal/UC-LBC-REN-013-follow-operator-guide-to-renew-session.md)
 - [UC-LBC-REN-014 — Save in a Settings modal opened before a renewal](leboncoin-session-renewal/UC-LBC-REN-014-renew-session-while-settings-open-elsewhere.md)
 
+## Data directory and database file permissions
+
+- [UC-DATA-PERM-001 — Install the server with a private data directory](data-file-permissions/UC-DATA-PERM-001-install-server-with-private-data-directory.md)
+- [UC-DATA-PERM-002 — Upgrade an existing installation with a readable data directory](data-file-permissions/UC-DATA-PERM-002-upgrade-existing-installation.md)
+- [UC-DATA-PERM-003 — Server refuses to start when the data modes cannot be set](data-file-permissions/UC-DATA-PERM-003-server-refuses-to-start-when-modes-cannot-be-set.md)
+- [UC-DATA-PERM-004 — `admin-password` command refuses to run when the data modes cannot be set](data-file-permissions/UC-DATA-PERM-004-admin-password-command-refuses-when-modes-cannot-be-set.md)
+
 ## Price collection
 
 - [UC-PC-01 — Collect and record prices](price-collection/UC-PC-01-collect-and-record-prices.md)

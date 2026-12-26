@@ -1,0 +1,10 @@
+[
+  {
+    "file": "internal/store/permissions.go",
+    "line": 64,
+    "category": "nit",
+    "body": "`info, err := os.Stat(path)` inside the loop shadows the directory's `info` and `err` declared at lines 45 and 59's scope. It is correct, but a reader must check which `info` is meant. Rename the loop variable to `fileInfo`.",
+    "axis": "standards",
+    "id": "R5-01"
+  }
+]
