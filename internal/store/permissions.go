@@ -42,8 +42,24 @@ func checkModes(dir string) error {
 	if os.Geteuid() == 0 {
 		return nil
 	}
-	if err := checkMode(dir, dataDirectoryMode); err != nil {
-		return err
+	info, err := os.Stat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect mode of %s: %w", dir, err)
+	}
+	if !info.IsDir() {
+		// secureDataDirectory reports a data path that is not a directory.
+		return nil
+	}
+	if info.Mode().Perm() != dataDirectoryMode {
+		if !ownedByProcess(info) {
+			return &permissionError{Path: dir, Mode: info.Mode().Perm(), Want: dataDirectoryMode, Err: syscall.EPERM}
+		}
+		// The process can fix the directory; its files may not be reachable
+		// before it is 0700, so secureDatabaseFiles checks them afterwards.
+		return nil
 	}
 	for _, path := range databaseFiles(dir) {
 		if err := checkMode(path, databaseFileMode); err != nil {
@@ -66,10 +82,16 @@ func checkMode(path string, want os.FileMode) error {
 	if info.Mode().Perm() == want {
 		return nil
 	}
-	if stat, ok := info.Sys().(*syscall.Stat_t); ok && int(stat.Uid) != os.Geteuid() {
+	if !ownedByProcess(info) {
 		return &permissionError{Path: path, Mode: info.Mode().Perm(), Want: want, Err: syscall.EPERM}
 	}
 	return nil
+}
+
+// ownedByProcess reports whether info belongs to the effective user of the process.
+func ownedByProcess(info os.FileInfo) bool {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	return !ok || int(stat.Uid) == os.Geteuid()
 }
 
 // secureDataDirectory creates dir as 0700 when missing and sets its mode to 0700.
