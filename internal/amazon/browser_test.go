@@ -107,8 +107,6 @@ func pointerValue(value *string) string {
 }
 
 // assertNothingLeft checks that no browser process of profile and no extra goroutine survive a check.
-// Issue #196 TC-013: it lists the processes with amazontest.BrowserProcesses, and the
-// TestBrowserCollector_ and TestBrowserRetrieval_ tests that call it keep passing.
 func assertNothingLeft(t *testing.T, profile string, goroutines int) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

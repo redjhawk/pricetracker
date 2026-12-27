@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -15,8 +16,7 @@ import (
 //
 // Test cases of issue #244 proved outside this file (see the technical specification):
 //   - TC-001: amazontest_test.go no longer walks cmd/ or internal/ and searches no source for the
-//     helper's import path; TestAssertNoDownload_TC006_ChangeLeavesApplicationUntouched keeps only
-//     the issue #208 check. Its tests run with go test -count=1 ./internal/amazon/amazontest/...
+//     helper's import path. Its tests run with go test -count=1 ./internal/amazon/amazontest/...
 //   - TC-005: mutations of the real repository in a scratch worktree fail or pass through
 //     TestServerDoesNotDependOnTestHelper; TC-003 below reproduces each mutation on fixture modules.
 //   - TC-006: the diff outside doc/ is limited to internal/amazon/amazontest/ test code, and the
@@ -36,8 +36,7 @@ import (
 //   - TC-008: the diff outside doc/ is limited to this file, and the gates pass.
 //
 // Issue #253: rows f and g of TestFixtureModulesBuild_Issue251_TC001 pass only on a build failure holding
-// their fails text. Cases proved outside this file:
-//   - TC-001: by hand, go build ./... on the row f and g fixtures prints that text.
+// their listErrHolds text. Cases proved outside this file:
 //   - TC-003: temporary edits, never committed, make the row f and g subtests fail.
 //   - TC-004 and TC-005: runs on master and with the change give the same subtests and results.
 //   - TC-006: the diff outside doc/ is limited to this file, and the gates pass.
@@ -77,6 +76,15 @@ const (
 
 // fixtureEnv lets go list run on a fixture module without network, workspace or toolchain download.
 var fixtureEnv = []string{"GOFLAGS=-mod=mod", "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off"}
+
+// checkOutcome is the expected result of the dependency check for a table row.
+type checkOutcome int
+
+const (
+	passes            checkOutcome = iota // the check passes
+	dependencyFailure                     // the check fails: the server depends on the test helper
+	listingFailure                        // the check fails: the listing failed
+)
 
 func TestHelperImportPath(t *testing.T) {
 	if helperImportPath != "pricefollower.local/internal/amazon/amazontest" {
@@ -128,27 +136,27 @@ func TestCheckServerDependencies_TC002_JudgesListing(t *testing.T) {
 		name    string
 		paths   []string
 		listErr error
-		fails   string // "" passes, "dependency" or "listing"
+		outcome checkOutcome
 	}{
-		{name: "TC-002 a: listing holds the helper", paths: withHelper, fails: "dependency"},
+		{name: "TC-002 a: listing holds the helper", paths: withHelper, outcome: dependencyFailure},
 		{name: "TC-002 b: listing without the helper", paths: withoutHelper},
 		{name: "TC-002 c: parent package only", paths: []string{"pricefollower.local/internal/amazon"}},
 		{name: "TC-002 d: sub-package of the helper", paths: append(append([]string{}, withoutHelper...), "pricefollower.local/internal/amazon/amazontest/sub")},
 		{name: "TC-002 d: path extending the helper's name", paths: append(append([]string{}, withoutHelper...), "pricefollower.local/internal/amazon/amazontestutil")},
-		{name: "TC-002 e: listing error and no paths", listErr: errors.New(toolError), fails: "listing"},
-		{name: "TC-002 f: listing error and a partial list without the helper", paths: withoutHelper, listErr: errors.New(toolError), fails: "listing"},
-		{name: "TC-002 f: listing error and a partial list with the helper", paths: withHelper, listErr: errors.New(toolError), fails: "listing"},
-		{name: "TC-002 corner: helper listed by several programs", paths: append(append([]string{}, withHelper...), "pricefollower.local/cmd/tool", "pricefollower.local/internal/amazon/amazontest"), fails: "dependency"},
+		{name: "TC-002 e: listing error and no paths", listErr: errors.New(toolError), outcome: listingFailure},
+		{name: "TC-002 f: listing error and a partial list without the helper", paths: withoutHelper, listErr: errors.New(toolError), outcome: listingFailure},
+		{name: "TC-002 f: listing error and a partial list with the helper", paths: withHelper, listErr: errors.New(toolError), outcome: listingFailure},
+		{name: "TC-002 corner: helper listed by several programs", paths: append(append([]string{}, withHelper...), "pricefollower.local/cmd/tool", "pricefollower.local/internal/amazon/amazontest"), outcome: dependencyFailure},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := checkServerDependencies(strings.Join(tc.paths, "\n"), tc.listErr)
-			switch tc.fails {
-			case "":
+			switch tc.outcome {
+			case passes:
 				assertPassesCheck(t, err)
-			case "dependency":
+			case dependencyFailure:
 				assertDependsOnHelper(t, err)
-			case "listing":
+			case listingFailure:
 				assertListingFailure(t, err, toolError)
 			}
 		})
@@ -218,17 +226,18 @@ const (
 
 // fixtureCase is a fixture module of TC-003 (issue #244).
 type fixtureCase struct {
-	name  string
-	files map[string]string
-	fails string // "" passes, "dependency", or the text a listing failure must hold
+	name         string
+	files        map[string]string
+	outcome      checkOutcome
+	listErrHolds string // the text the listing and build failures must hold; set only on listingFailure rows
 }
 
 // fixtureCases is shared by the listing test and the build test, so both run the same fixtures.
 var fixtureCases = []fixtureCase{
 	{
-		name:  "TC-003 a: a program imports the helper directly",
-		files: map[string]string{"cmd/app/main.go": helperMain},
-		fails: "dependency",
+		name:    "TC-003 a: a program imports the helper directly",
+		files:   map[string]string{"cmd/app/main.go": helperMain},
+		outcome: dependencyFailure,
 	},
 	{
 		name: "TC-003 b: a program imports the helper through another package",
@@ -236,7 +245,7 @@ var fixtureCases = []fixtureCase{
 			"cmd/app/main.go":             serviceMain,
 			"internal/service/service.go": helperSvc,
 		},
-		fails: "dependency",
+		outcome: dependencyFailure,
 	},
 	{
 		name: "TC-003 c: only the second program depends on the helper",
@@ -244,7 +253,7 @@ var fixtureCases = []fixtureCase{
 			"cmd/app/main.go":  plainMain,
 			"cmd/tool/main.go": helperMain,
 		},
-		fails: "dependency",
+		outcome: dependencyFailure,
 	},
 	{
 		name: "TC-003 d: only test files import the helper",
@@ -263,23 +272,25 @@ var fixtureCases = []fixtureCase{
 		},
 	},
 	{
-		name:  "TC-003 f: a program imports a package that does not exist",
-		files: map[string]string{"cmd/app/main.go": "package main\n\nimport _ \"pricefollower.local/internal/nope\"\n\nfunc main() {}\n"},
-		fails: "pricefollower.local/internal/nope",
+		name:         "TC-003 f: a program imports a package that does not exist",
+		files:        map[string]string{"cmd/app/main.go": "package main\n\nimport _ \"pricefollower.local/internal/nope\"\n\nfunc main() {}\n"},
+		outcome:      listingFailure,
+		listErrHolds: "pricefollower.local/internal/nope",
 	},
 	{
-		name:  "TC-003 g: a program has a syntax error",
-		files: map[string]string{"cmd/app/main.go": "package main\n\nimport \"fmt\n\nfunc main() { fmt.Println() }\n"},
-		fails: "main.go",
+		name:         "TC-003 g: a program has a syntax error",
+		files:        map[string]string{"cmd/app/main.go": "package main\n\nimport \"fmt\n\nfunc main() { fmt.Println() }\n"},
+		outcome:      listingFailure,
+		listErrHolds: "main.go:3",
 	},
 	{
 		name:  "TC-003 corner: no helper import at all",
 		files: map[string]string{"cmd/app/main.go": serviceMain, "internal/service/service.go": plainSvc},
 	},
 	{
-		name:  "TC-003 corner: blank import of the helper in a program",
-		files: map[string]string{"cmd/app/main.go": "package main\n\n" + helperTest + "\nfunc main() {}\n"},
-		fails: "dependency",
+		name:    "TC-003 corner: blank import of the helper in a program",
+		files:   map[string]string{"cmd/app/main.go": "package main\n\n" + helperTest + "\nfunc main() {}\n"},
+		outcome: dependencyFailure,
 	},
 	{
 		name: "TC-003 corner: renamed import of the helper in a server dependency",
@@ -287,7 +298,7 @@ var fixtureCases = []fixtureCase{
 			"cmd/app/main.go":             serviceMain,
 			"internal/service/service.go": "package service\n\nimport helper \"pricefollower.local/internal/amazon/amazontest\"\n\nvar _ = helper.DownloadMarker\n\nfunc Run() {}\n",
 		},
-		fails: "dependency",
+		outcome: dependencyFailure,
 	},
 }
 
@@ -297,8 +308,8 @@ func TestListServerDependencies_TC003_FixtureModules(t *testing.T) {
 			dir := writeModule(t, tc.files)
 			listing, listErr := listServerDependencies(dir, fixtureEnv)
 			err := checkServerDependencies(listing, listErr)
-			switch tc.fails {
-			case "":
+			switch tc.outcome {
+			case passes:
 				if listErr != nil {
 					t.Fatalf("go list failed on the fixture: %v", listErr)
 				}
@@ -306,21 +317,21 @@ func TestListServerDependencies_TC003_FixtureModules(t *testing.T) {
 					t.Errorf("listing does not hold pricefollower.local/cmd/app:\n%s", listing)
 				}
 				assertPassesCheck(t, err)
-			case "dependency":
+			case dependencyFailure:
 				if listErr != nil {
 					t.Fatalf("go list failed on the fixture: %v", listErr)
 				}
 				assertDependsOnHelper(t, err)
-			default:
+			case listingFailure:
 				if listErr == nil {
-					t.Fatalf("go list succeeded, want an error holding %q; listing:\n%s", tc.fails, listing)
+					t.Fatalf("go list succeeded, want an error holding %q; listing:\n%s", tc.listErrHolds, listing)
 				}
-				for _, want := range []string{"exit status", tc.fails} {
+				for _, want := range []string{"exit status", tc.listErrHolds} {
 					if !strings.Contains(listErr.Error(), want) {
 						t.Errorf("listing error %q does not hold %q", listErr, want)
 					}
 				}
-				assertListingFailure(t, err, tc.fails)
+				assertListingFailure(t, err, tc.listErrHolds)
 			}
 		})
 	}
@@ -360,22 +371,22 @@ func buildModule(dir string) error {
 
 // Issue #251 TC-001, issue #254, issue #253 and issue #340: every valid fixture module, its test files included,
 // compiles offline, and an analyzer finding alone does not fail it; the invalid ones (rows f and g, each failing
-// with its own fails text), a program using a name the stub does not declare and a test file doing so do not,
+// with its own listErrHolds text), a program using a name the stub does not declare and a test file doing so do not,
 // so the check is not vacuous.
 func TestFixtureModulesBuild_Issue251_TC001(t *testing.T) {
 	for _, tc := range fixtureCases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := buildModule(writeModule(t, tc.files))
-			switch tc.fails {
-			case "", "dependency":
+			switch tc.outcome {
+			case passes, dependencyFailure:
 				if err != nil {
 					t.Errorf("valid fixture does not build: %v", err)
 				}
-			default:
+			case listingFailure:
 				if err == nil {
 					t.Error("invalid fixture builds, want a build failure")
-				} else if !strings.Contains(err.Error(), tc.fails) {
-					t.Errorf("build failure %q does not hold %q", err, tc.fails)
+				} else if !strings.Contains(err.Error(), tc.listErrHolds) {
+					t.Errorf("build failure %q does not hold %q", err, tc.listErrHolds)
 				}
 			}
 		})
@@ -455,13 +466,7 @@ func TestServerDoesNotDependOnTestHelper(t *testing.T) {
 	if err := checkServerDependencies(listing, listErr); err != nil {
 		t.Fatal(err)
 	}
-	found := false
-	for _, line := range strings.Split(listing, "\n") {
-		if strings.TrimSpace(line) == "pricefollower.local/cmd/pricefollower" {
-			found = true
-		}
-	}
-	if !found {
+	if !slices.Contains(strings.Fields(listing), "pricefollower.local/cmd/pricefollower") {
 		t.Errorf("the listing does not hold pricefollower.local/cmd/pricefollower, so the server was not listed:\n%s", listing)
 	}
 }

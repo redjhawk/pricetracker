@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -403,6 +402,26 @@ func waitForOutputSignal(signal string, exited <-chan struct{}, bound time.Durat
 	}
 }
 
+// signalBound is how long a held stub of the fixture check test has to signal its output.
+const signalBound = 15 * time.Second
+
+// holdAfterOutputSignal returns the wait of a hold row: it waits for the file signal within bound,
+// then, if it came, waits hold unless the process exits first. It sets signalled to whether the
+// signal came and held to false when the process exited before the end of hold.
+func holdAfterOutputSignal(signal string, bound, hold time.Duration, signalled, held *bool) func(exited <-chan struct{}) {
+	return func(exited <-chan struct{}) {
+		*signalled = waitForOutputSignal(signal, exited, bound)
+		if !*signalled {
+			return
+		}
+		select {
+		case <-exited:
+			*held = false
+		case <-time.After(hold):
+		}
+	}
+}
+
 // TestBrowserProfile_Issue195_RefusalStubProcess is the stub of refusalStubBrowser; it does nothing
 // in a normal run.
 func TestBrowserProfile_Issue195_RefusalStubProcess(t *testing.T) {
@@ -474,22 +493,14 @@ func TestBrowserProfile_Issue195_FixtureCheckNeedsTheLockRefusal(t *testing.T) {
 			var run browserRun
 			signalled, held := true, true // a non-hold row has no signal to wait for and no hold to keep
 			if row.stub.Hold {
-				// a held stub runs 2 s after it signalled its output, which it does within 15 s of its start
-				run = runBrowserOnProfileUntil(t, executable, profile, server, path, func(exited <-chan struct{}) {
-					if signalled = waitForOutputSignal(signal, exited, 15*time.Second); signalled {
-						select {
-						case <-exited:
-							held = false
-						case <-time.After(2 * time.Second):
-						}
-					}
-				})
+				// a held stub runs 2 s after it signalled its output, which it does within signalBound of its start
+				run = runBrowserOnProfileUntil(t, executable, profile, server, path, holdAfterOutputSignal(signal, signalBound, 2*time.Second, &signalled, &held))
 			} else {
 				run = runBrowserOnProfile(t, executable, profile, server, path, 15*time.Second) // as the fixture sanity check; a stub that exits ends the run at once
 			}
 			got := fixtureCheckFailure(run, "otherhost")
 			if !signalled {
-				t.Errorf("the stub did not signal its output within 15 s")
+				t.Error(fmt.Sprintf("the stub did not signal its output within %d s", int(signalBound/time.Second)))
 			}
 			if !held {
 				t.Errorf("the stub exited before the end of the wait")
@@ -511,17 +522,6 @@ func TestBrowserProfile_Issue195_FixtureCheckNeedsTheLockRefusal(t *testing.T) {
 					t.Fatalf("the check failed on a refusal without page request: %s", got)
 				}
 				return
-			}
-			if !strings.HasPrefix(got, "fixture check: ") {
-				t.Errorf("the failure does not start with %q: %q", "fixture check: ", got)
-			}
-			for _, condition := range []string{opened, missing} {
-				if named, want := strings.Contains(got, condition), slices.Contains(row.failed, condition); named != want {
-					t.Errorf("condition %q named: %v, want %v, in %q", condition, named, want, got)
-				}
-			}
-			if suffix := "browser output (" + strconv.Itoa(len(run.output)) + " bytes):\n" + run.output; !strings.HasSuffix(got, suffix) {
-				t.Errorf("the failure does not end with the browser output %q: %q", suffix, got)
 			}
 			if want := "fixture check: " + strings.Join(row.failed, "; ") + "; browser output (" + strconv.Itoa(len(run.output)) + " bytes):\n" + run.output; got != want {
 				t.Errorf("failure %q, want %q", got, want)

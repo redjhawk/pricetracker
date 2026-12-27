@@ -190,7 +190,8 @@ func TestAmazonBrowserSnapDocs_TC002_DocumentedNamesAreThoseOfTheCodeInOrder(t *
 	assertInstallationDocumentation(t, deployment, readRepositoryFile(t, "README.md"))
 }
 
-// TC-002
+// TC-002. The fixture's snap paragraph repeats `chromium` and `chromium-browser` after the looked-up
+// names, so this test also covers names repeated after the list.
 func TestAmazonBrowserSnapDocs_TC002_ChecksAcceptTheSpecifiedSection(t *testing.T) {
 	if !strings.Contains(prose(browserSubsection(serverSetupSection(specifiedSnapSetup))), "`"+snapExamplePath+"`") {
 		t.Fatal("the fixture has no backticked example path")
@@ -220,16 +221,5 @@ func TestAmazonBrowserSnapDocs_TC002_ChecksRejectAnotherOrderOrAnExtraName(t *te
 				t.Fatal("the check accepted the fixture")
 			}
 		})
-	}
-}
-
-// TC-002
-func TestAmazonBrowserSnapDocs_TC002_RepeatedNameAfterTheListIsAccepted(t *testing.T) {
-	fixture := strings.Replace(specifiedSnapSetup, "the Google Chrome executable,", "the Google Chrome executable instead of `chromium`,", 1)
-	if fixture == specifiedSnapSetup {
-		t.Fatal("the fixture was not changed")
-	}
-	if err := lookedUpNamesError(fixture); err != nil {
-		t.Fatal(err)
 	}
 }

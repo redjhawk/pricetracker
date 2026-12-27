@@ -270,7 +270,7 @@ func TestBrowserInterrupted_TC004_RealCheckInterruptedAroundADownloadWritesNoFil
 			mode.Store(test.mode)
 			var interruptAt atomic.Int64 // Unix nanoseconds
 			var mu sync.Mutex
-			var arrivedAt, flushedAt time.Time
+			var arrivedAt, flushedAt, wroteAt time.Time // wroteAt: the "while requested" download written and flushed
 			writeDownload := func(w http.ResponseWriter) {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.Header().Set("Content-Disposition", `attachment; filename="page.html"`)
@@ -302,6 +302,12 @@ func TestBrowserInterrupted_TC004_RealCheckInterruptedAroundADownloadWritesNoFil
 				if current == whileRequested {
 					if waitUntil(r, interruption.Add(100*time.Millisecond)) {
 						writeDownload(w)
+						http.NewResponseController(w).Flush()
+						mu.Lock()
+						if wroteAt.IsZero() {
+							wroteAt = time.Now()
+						}
+						mu.Unlock()
 					}
 					return
 				}
@@ -340,8 +346,15 @@ func TestBrowserInterrupted_TC004_RealCheckInterruptedAroundADownloadWritesNoFil
 			logged := output()
 			cancel()
 			mu.Lock()
-			arrived, flushed := arrivedAt, flushedAt
+			arrived, flushed, wrote := arrivedAt, flushedAt, wroteAt
 			mu.Unlock()
+			if test.mode == whileRequested {
+				if wrote.IsZero() {
+					t.Logf("download did not reach the browser: the request ended before the interruption plus 100 ms")
+				} else {
+					t.Logf("download reached the browser at %s, %v after the interruption", wrote.Format("15:04:05.000"), wrote.Sub(at))
+				}
+			}
 			if arrived.IsZero() || arrived.After(at) {
 				t.Fatalf("product page requested at %v, want before the interruption at %s: the interruption point was missed", arrived, at.Format("15:04:05.000"))
 			}
