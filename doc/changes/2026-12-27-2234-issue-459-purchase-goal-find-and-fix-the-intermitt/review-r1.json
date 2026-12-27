@@ -1,0 +1,42 @@
+[
+  {
+    "file": "tests/leboncoin-purchase-goal.spec.ts",
+    "line": 1283,
+    "category": "test",
+    "body": "TC-002 corner case 'pasted text (fill) rather than key-by-key typing' and FR-GOAL-CHOICE-030 ('text they then type or paste ... stays, however soon after the selection they start'). This test clicks the option and then calls `goalText(dialog).fill(...)` as two separate Playwright actions, so the late downshift selection callback has already run before the fill lands (the technical specification says the window is a few milliseconds and that a deterministic test must click and fire the input in the same task). It would pass without the fix in `PurchaseGoalChoice.tsx`, so it does not prove the paste corner case. Suggested fix: use `pickAndType` here too (it already sets the whole value in one input event, which is what a paste does), or drop this test and note in the TC-002 test that `pickAndType` covers the paste case.",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "src/components/PurchaseGoalChoice.tsx",
+    "line": 41,
+    "category": "readability",
+    "body": "`typed.current` is read during render (`typedAtRender`). React's rules treat reading a ref in render as unsafe (impure render, breaks under concurrent/strict re-rendering). It also leaves two near-identical names (`typed`, `typedAtRender`) and a `{ text }` wrapper object used only for identity comparison. Suggested fix: keep a counter or version ref bumped in the textarea onChange and compare it with a value captured in an event handler or effect, or add a comment saying why the render-time read is safe.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "src/components/PurchaseGoalChoice.tsx",
+    "line": 68,
+    "category": "readability",
+    "body": "`select` has a nested ternary inside an object literal (`typedSince ? typedSince.text : option.kind === \"existing\" ? option.goal : \"\"`). Extract the old replacement text into a small helper, e.g. `replacementText(option)`, and use it as `typedSince?.text ?? replacementText(option)`.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "tests/leboncoin-purchase-goal.spec.ts",
+    "line": 245,
+    "category": "test",
+    "body": "`pickAndType` drives the DOM by hand: it finds the textarea by label, calls the native value setter and dispatches `input` inside `evaluate`. This is coupled to React's controlled-input internals and does not use the user-level locators used everywhere else in the file (`goalText(page)`, `fill`). Add a comment saying why a real `fill` cannot reproduce the race, or share the `goalText` locator.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/docs/goal_459_docs_test.go",
+    "line": 1,
+    "category": "test",
+    "body": "Go tests grep the spec file for `waitForTimeout`, `toPass` and `retries`, and check exact documentation wording. These are source-text checks, not behaviour checks, and `goal459BaseWaitForTimeout = 3` breaks when an unrelated test changes. A linter rule or a review checklist would be more robust. If the repository's docs-test convention requires them, keep them.",
+    "axis": "standards",
+    "id": "R1-05"
+  }
+]
