@@ -1284,6 +1284,8 @@ test.describe("issue #459 typing right after choosing a goal", () => {
     const api = await mockGoalsApi(context, { otherGoals: ["Gaming", "Office"] });
     await page.goto("/");
     const dialog = await openAddForm(page);
+    // "No goal" shows no "Goal text" field, so choose a goal first to show it.
+    await choose(page, addChoice(dialog), "Gaming");
     // A paste sets the whole value in one input event; pickAndType does exactly that in the same
     // task as the option click, so the paste lands before any late selection callback.
     await pickAndType(page, addChoice(dialog), "Office", "pasted goal text");
