@@ -1,0 +1,18 @@
+[
+  {
+    "file": "tests/app-information.spec.ts",
+    "line": 304,
+    "category": "simplify",
+    "body": "Duplicated code: the synthetic-then-real-key round loops and the assertRound closure are repeated in four tests across app-information.spec.ts and leboncoin-session-settings.spec.ts (only the keys and assertions differ). Consider a small shared helper taking the key sequence per round, so the two phases are not copied in each test. Judgement call.",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/amazon/amazontest/capture_test.go",
+    "line": 468,
+    "category": "test",
+    "body": "The marker is printed in a t.Cleanup that checks log.Writer()/os.Stdout equality, and the parent test reads it through subprocess output: a side channel (factory-testing-rules). Cleanup order relative to CaptureOutput's own cleanup also decides whether the check observes the restored state rather than the state after the failed setup. Prefer checking the state directly right after the failed setup, before returning.",
+    "axis": "standards",
+    "id": "R1-02"
+  }
+]
