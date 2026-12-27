@@ -465,6 +465,13 @@ func TestCaptureOutput_Issue218_TC009_SetupFailureFailsTheTest(t *testing.T) {
 		if !exhausted {
 			t.Fatal("the file descriptors were not used up")
 		}
+		// TC-005 (issue #413): a failed setup leaves the logger and the standard output unchanged.
+		savedLog, savedStdout := log.Writer(), os.Stdout
+		t.Cleanup(func() {
+			if log.Writer() == savedLog && os.Stdout == savedStdout {
+				fmt.Fprintln(savedStdout, "destinations unchanged")
+			}
+		})
 		CaptureOutput(t)
 		t.Log("capture set up")
 		return
@@ -482,6 +489,9 @@ func TestCaptureOutput_Issue218_TC009_SetupFailureFailsTheTest(t *testing.T) {
 		if !strings.Contains(string(output), want) {
 			t.Errorf("subprocess output lacks %q:\n%s", want, output)
 		}
+	}
+	if !strings.Contains(string(output), "destinations unchanged") {
+		t.Errorf("TC-005 (issue #413): subprocess output lacks the marker %q, so the failed setup changed the log or standard output:\n%s", "destinations unchanged", output)
 	}
 	if strings.Contains(string(output), "capture set up") {
 		t.Errorf("the subprocess went on after the failed setup:\n%s", output)

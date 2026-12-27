@@ -1,0 +1,16 @@
+[
+  {
+    "id": "R1-01",
+    "blocking": false,
+    "reason": "The round loops are repeated across the e2e specs, but each test is correct and self-contained; a shared helper would only simplify the code.",
+    "followup": "note",
+    "todo": "**Problem:** the synthetic-then-real-key round loops and `assertRound` closure are copied in four tests in `tests/app-information.spec.ts` (around line 304) and `tests/leboncoin-session-settings.spec.ts`.\n\n**Suggested work:** pull them into a small shared helper that takes the key sequence for each round and an assertion callback."
+  },
+  {
+    "id": "R1-02",
+    "blocking": false,
+    "reason": "StartCapture calls t.Fatalf on the os.Pipe error before it changes log/stdout or registers its restoring cleanup (capture.go:28-41), so the marker cleanup sees the state the failed setup left. The state cannot be checked 'right after' the setup because t.Fatal calls Goexit, so a cleanup in the subprocess is the only hook. The test proves TC-005.",
+    "followup": "note",
+    "todo": "**Problem:** `internal/amazon/amazontest/capture_test.go:468-474` reports TC-005 through a marker printed by a cleanup, and that cleanup runs after any cleanup registered later by `StartCapture`. If a future change registers the restoring cleanup before the pipe can fail, the check would see the restored state instead.\n\n**Suggested work:** consider giving `StartCapture` an injectable pipe factory so the failed-setup state can be asserted in-process."
+  }
+]

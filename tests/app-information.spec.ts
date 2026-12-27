@@ -297,26 +297,39 @@ async function arrowKeyBeforeFocusMoves(menu: Locator, key: "ArrowDown" | "Arrow
 }
 
 test("TC-002 (#225) slow machine, regular user: Enter, ArrowDown, Enter at once opens Settings in each of 5 rounds", async ({ page, context }) => {
-  test.setTimeout(90_000);
+  // TC-010 and TC-011 (#413): 5 synthetic rounds, then 5 real-key rounds.
+  test.setTimeout(150_000);
   const { menu, requests } = await userMenuReady(page, context);
   const settings = page.getByRole("dialog", { name: "Settings" });
+  const assertRound = async (round: string) => {
+    await expect(settings, `Settings opened in ${round}`).toBeVisible();
+    await expect(page.locator("[role=dialog]:visible"), `one dialog in ${round}`).toHaveCount(1);
+    await expect(page.getByRole("menuitem"), `menu closed behind Settings in ${round}`).toHaveCount(0);
+    await expect(settings.getByRole("textbox", { name: "LeBonCoin session" }), `session field enabled in ${round}`).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(settings, `Settings closed in ${round}`).toBeHidden();
+    await expect(menu, `menu control focused after ${round}`).toBeFocused();
+    await expect(menu, `menu closed after ${round}`).toHaveAttribute("aria-expanded", "false");
+  };
+  // Synthetic rounds: the regression check of focusEntryFromTrigger.
   for (let round = 1; round <= 5; round += 1) {
     await arrowKeyBeforeFocusMoves(menu, "ArrowDown");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
-    await expect(settings, `Settings opened in round ${round}`).toBeVisible();
-    await expect(page.locator("[role=dialog]:visible")).toHaveCount(1);
-    await expect(page.getByRole("menuitem")).toHaveCount(0);
-    await expect(settings.getByRole("textbox", { name: "LeBonCoin session" })).toBeEnabled();
-    await page.keyboard.press("Escape");
-    await expect(settings).toBeHidden();
-    await expect(menu).toBeFocused();
-    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await assertRound(`synthetic round ${round}`);
+  }
+  // Real-key rounds (#413): real keys pressed in quick succession, handled by Carbon.
+  for (let round = 1; round <= 5; round += 1) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await assertRound(`real-key round ${round}`);
   }
   expect([...requests].sort()).toEqual([
-    ...Array(5).fill("GET /api/v1/settings/claude-token"),
-    ...Array(5).fill("GET /api/v1/settings/leboncoin-session"),
+    ...Array(10).fill("GET /api/v1/settings/claude-token"),
+    ...Array(10).fill("GET /api/v1/settings/leboncoin-session"),
   ]);
+  expect(requests.some((request) => request.includes("logout")), "no logout request").toBe(false);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitem")).toHaveText(["Information", "Settings", "Log out"]);
   await page.keyboard.press("Escape");
@@ -326,18 +339,29 @@ test("TC-002 (#225) slow machine, regular user: Enter, ArrowDown, Enter at once 
 });
 
 test("TC-004 (#225) slow machine, regular user: Enter, ArrowUp at once focuses Log out in each of 5 rounds", async ({ page, context }) => {
-  test.setTimeout(90_000);
+  // TC-010 and TC-011 (#413): 5 synthetic rounds, then 5 real-key rounds.
+  test.setTimeout(150_000);
   const { menu, requests } = await userMenuReady(page, context);
+  const assertRound = async (round: string) => {
+    await expect(page.getByRole("menuitem"), `menu entries in ${round}`).toHaveText(["Information", "Settings", "Log out"]);
+    await expect(menu, `menu open in ${round}`).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("menuitem", { name: "Log out", exact: true }), `Log out focused in ${round}`).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem"), `menu closed after ${round}`).toHaveCount(0);
+    await expect(menu, `menu control focused after ${round}`).toBeFocused();
+    await expect(menu, `menu control collapsed after ${round}`).toHaveAttribute("aria-expanded", "false");
+  };
+  // Synthetic rounds: the regression check of focusEntryFromTrigger.
   for (let round = 1; round <= 5; round += 1) {
     await arrowKeyBeforeFocusMoves(menu, "ArrowUp");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("menuitem")).toHaveText(["Information", "Settings", "Log out"]);
-    await expect(menu).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("menuitem", { name: "Log out", exact: true }), `Log out focused in round ${round}`).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menuitem")).toHaveCount(0);
-    await expect(menu).toBeFocused();
-    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await assertRound(`synthetic round ${round}`);
+  }
+  // Real-key rounds (#413): real keys pressed in quick succession, handled by Carbon.
+  for (let round = 1; round <= 5; round += 1) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowUp");
+    await assertRound(`real-key round ${round}`);
   }
   expect(requests).toEqual([]);
   await expect(page).toHaveURL("/");
