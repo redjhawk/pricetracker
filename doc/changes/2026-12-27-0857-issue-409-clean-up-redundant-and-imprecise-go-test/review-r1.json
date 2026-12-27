@@ -1,0 +1,42 @@
+[
+  {
+    "file": "internal/amazon/amazontest/browser_profile.go",
+    "line": 49,
+    "category": "refactor-pr",
+    "body": "Scope creep. The issue says: 'No production code changes, except a doc comment where an item says so (#248).' FR-TEST-HYG-178 says: 'Outside doc/, its diff is limited to the ten test files and the one non-test file named in the issue #409 scope. In internal/amazon/amazontest/server_dependencies.go, only the doc comment of listServerDependencies changes.' This diff changes the behaviour of the exported helper BrowserProcesses in a non-test file: it adds parentPID and leaves out processes whose parent has the same command line. No item of the issue asks for this. no-tests.md shows the reason: TestBrowserProcesses_Issue196_TC004 failed once on a forked sh, in code this change does not touch. The change also contradicts FR-TEST-HYG-116 ('one entry per running process whose command line contains profile'). The edit to the TS-TEST-HYG-151 row of technical.md has no functional requirement behind it either. Suggested fix: revert the BrowserProcesses/parentPID change and the TS-TEST-HYG-151 edit from this PR. Track the flaky TC-004 of issue #196 as its own issue, where FR-TEST-HYG-116 can be updated by the owner.",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "internal/amazon/browser_interrupted_test.go",
+    "line": 305,
+    "category": "bug",
+    "body": "FR-TEST-HYG-177: 'the fixture server records ... when it wrote and flushed the download ... Nothing is recorded when the request ended first.' The io.WriteString error inside writeDownload and the error from http.NewResponseController(w).Flush() are both ignored, and wroteAt is set anyway. Suppose the browser closes the request between waitUntil returning true and the write. The write and the flush then fail, but the subtest still logs 'download reached the browser', which is the false signal this log exists to remove. Suggested fix: record wroteAt only when the flush returns nil and r.Context().Err() is nil (or the write succeeded). Otherwise leave it zero so that the 'did not reach' line is logged.",
+    "axis": "spec",
+    "id": "R1-02"
+  },
+  {
+    "file": "internal/amazon/browser_profile_test.go",
+    "line": 514,
+    "category": "nit",
+    "body": "`t.Error(fmt.Sprintf(...))` is a Printf wrapped in Print (staticcheck S1028 style). Use `t.Errorf(\"the stub did not signal its output within %d s\", int(signalBound/time.Second))`, or `signalBound.Seconds()` with %g.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "internal/amazon/browser_profile_test.go",
+    "line": 418,
+    "category": "simplify",
+    "body": "holdAfterOutputSignal returns results through two bool out-pointers (`signalled`, `held`) captured by a closure: an output-parameter smell that couples the helper to the caller's variables. Return a small result struct, or have the closure assign the caller's variables, as the inlined version did. The extraction only moved the code.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/amazon/browser_interrupted_test.go",
+    "line": 349,
+    "category": "test",
+    "body": "The added wroteAt/Flush instrumentation only feeds t.Logf and asserts nothing, so it is a side channel that changes the server handler without verifying anything. Either assert on it or drop it from the test. If it is kept for diagnosis, say so in a comment.",
+    "axis": "standards",
+    "id": "R1-05"
+  }
+]
