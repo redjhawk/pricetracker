@@ -33,8 +33,9 @@ FACTORY_LOCKED_EXTRA=("playwright.config.ts" "scripts/*.test.mjs")
 FACTORY_SENSITIVE_PATTERN='^(project-skills/|scripts/|deploy/|vite\.config\.ts$|playwright\.config\.ts$|tsconfig\.json$)'
 FACTORY_SENSITIVE_EXCEPT='^deploy/README\.md$'   # installation notes the developer keeps current
 # SQLite schema lives in Go code (internal/store): a schema statement added outside tests is a one-way door.
+# SQLite has no CREATE SCHEMA or CREATE DATABASE: those words only match prose ("create database file").
 FACTORY_ONE_WAY_PATHS='(^|/)migrations?/'
-FACTORY_ONE_WAY_PATTERN='\b(CREATE|ALTER|DROP)[[:space:]]+(TABLE|INDEX|COLUMN|SCHEMA|DATABASE)\b'
+FACTORY_ONE_WAY_PATTERN='\b(CREATE|ALTER|DROP)[[:space:]]+(TABLE|INDEX|COLUMN)\b'
 
 # ---- stages ----
 # FACTORY_SMALL_LABEL=factory:small   # an issue with this label skips usecases and techspec (a small change)
