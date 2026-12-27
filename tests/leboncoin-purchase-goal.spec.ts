@@ -1284,14 +1284,14 @@ test.describe("issue #459 typing right after choosing a goal", () => {
     const api = await mockGoalsApi(context, { otherGoals: ["Gaming", "Office"] });
     await page.goto("/");
     const dialog = await openAddForm(page);
-    await addChoice(dialog).click();
-    await page.getByRole("option", { name: "Office", exact: true }).click();
-    await goalText(dialog).fill("word word");
+    // A paste sets the whole value in one input event; pickAndType does exactly that in the same
+    // task as the option click, so the paste lands before any late selection callback.
+    await pickAndType(page, addChoice(dialog), "Office", "pasted goal text");
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(selectedValue(addChoice(dialog))).toHaveText("Office");
-    await expect(goalText(dialog)).toHaveValue("word word");
+    await expect(goalText(dialog)).toHaveValue("pasted goal text");
     await submitAddForm(dialog);
-    expect(api.posts).toEqual([{ url: lbcUrl, purchaseGoal: "word word" }]);
+    expect(api.posts).toEqual([{ url: lbcUrl, purchaseGoal: "pasted goal text" }]);
   });
 
   test("#459 TC-003 selecting the already-selected goal, then typing at once, keeps the text", async ({ page, context }) => {

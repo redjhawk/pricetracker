@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { Dropdown, InlineLoading, TextArea } from "@carbon/react";
 import { goalLabel, isChoiceMode, type GoalChoice, type GoalOption, type GoalsState } from "../purchaseGoalChoice";
 import { goalLimitHint, goalLimitMessage, isGoalWithinLimit } from "../purchaseGoalLimit";
@@ -36,9 +36,6 @@ export default function PurchaseGoalChoice({ id, label, helperText, goals, value
     () => list ? [{ kind: "none" }, ...list.map((goal) => ({ kind: "existing" as const, goal })), { kind: "new" }] : [],
     [list],
   );
-  // Last text typed in "Goal text", and the one this render saw (see select below).
-  const typed = useRef<{ text: string } | null>(null);
-  const typedAtRender = typed.current;
 
   if (goals.status === "loading") return <InlineLoading description="Loading your purchase goals…" />;
 
@@ -61,12 +58,7 @@ export default function PurchaseGoalChoice({ id, label, helperText, goals, value
 
   const selected = options.find((option) => sameOption(option, value.option)) ?? options[0];
   // Selecting an option replaces the text: an existing goal puts its full text, the others empty it.
-  // Downshift calls the selection handlers after a render, with the handlers of the click's render:
-  // when the operator typed since that render, the late selection keeps the typed text (issue #459).
-  const select = (option: GoalOption) => {
-    const typedSince = typed.current !== typedAtRender ? typed.current : null;
-    onChange({ option, text: typedSince ? typedSince.text : option.kind === "existing" ? option.goal : "" });
-  };
+  const select = (option: GoalOption) => onChange({ option, text: option.kind === "existing" ? option.goal : "" });
 
   return (
     <div className="purchase-goal-choice">
@@ -98,10 +90,7 @@ export default function PurchaseGoalChoice({ id, label, helperText, goals, value
           invalidText={goalLimitMessage}
           rows={3}
           value={value.text}
-          onChange={(event) => {
-            typed.current = { text: event.target.value };
-            onChange({ ...value, text: event.target.value });
-          }}
+          onChange={(event) => onChange({ ...value, text: event.target.value })}
           disabled={disabled}
         />
       )}
