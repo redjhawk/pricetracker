@@ -231,6 +231,28 @@ async function choose(page: Page, combobox: Locator, label: string, index = 0) {
   await combobox.click();
   await page.getByRole("option", { name: label, exact: true }).nth(index).click();
   await expect(page.getByRole("option")).toHaveCount(0);
+  // Issue #459: wait until the selection is applied before the caller types.
+  await expect(selectedValue(combobox)).toHaveText(label);
+}
+
+// pickAndType (issue #459) opens the drop-down, then clicks the option and types text in the
+// existing "Goal text" field in the same browser task, so the typing lands before any late
+// selection callback of the drop-down. The field must already be shown.
+async function pickAndType(page: Page, combobox: Locator, label: string, text: string) {
+  await combobox.click();
+  const option = page.getByRole("option", { name: label, exact: true }).first();
+  await expect(option).toBeVisible();
+  const typed = await option.evaluate((element, value) => {
+    const field = [...document.querySelectorAll("textarea")].find((candidate) =>
+      [...(candidate.labels ?? [])].some((labelElement) => labelElement.textContent?.trim() === "Goal text"));
+    if (!field) return false;
+    (element as HTMLElement).click();
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    setValue.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }, text);
+  expect(typed).toBe(true);
 }
 
 async function expectOptions(page: Page, combobox: Locator, labels: string[]) {
@@ -1039,7 +1061,7 @@ test.describe("issue #412 goal limit", () => {
     expect(api.puts).toEqual([]);
   });
 
-  test("TC-015 a stored over-limit goal is shown in full and invalid; No goal or another goal enables Save goal", async ({ page, context }) => {
+  test("TC-015 a stored over-limit goal is shown in full and invalid; No goal or another goal enables Save goal (#459 TC-005)", async ({ page, context }) => {
     await mockGoalsApi(context, { items: [itemA(storedLongGoal)], otherGoals: ["Office"] });
     await page.goto(`/items/${baseItem.id}`);
     await expect(goalText(page)).toHaveValue(storedLongGoal);
@@ -1223,5 +1245,109 @@ test.describe("issue #412 goal choice clean-up", () => {
     await page.goto("/");
     const dialog = await openAddForm(page);
     await expectOptions(page, addChoice(dialog), ["No goal", "browsing", "Gaming", "gaming", "photo editing", "New goal"]);
+  });
+});
+
+// Issue #459: text typed in "Goal text" right after choosing a goal stays.
+test.describe("issue #459 typing right after choosing a goal", () => {
+  test("#459 TC-001 details: typing right after re-selecting the over-limit goal stays and is saved", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { items: [itemA(storedLongGoal)], otherGoals: ["Office"] });
+    await page.goto(`/items/${baseItem.id}`);
+    await expect(goalText(page)).toHaveValue(storedLongGoal);
+    await choose(page, detailChoice(page), "Office");
+    await pickAndType(page, detailChoice(page), storedLongLabel, "word word");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(selectedValue(detailChoice(page))).toHaveText(storedLongLabel);
+    await expect(goalText(page)).toHaveValue("word word");
+    await expectWithinLimit(page, goalText(page), goalTextHelper);
+    await expect(saveGoal(page)).toBeEnabled();
+    await saveGoal(page).click();
+    await expect(page.getByText(/^Purchase goal saved\./)).toBeVisible();
+    expect(api.puts).toEqual([{ id: baseItem.id, purchaseGoal: "word word" }]);
+  });
+
+  test("#459 TC-002 add form: an existing goal selected, then text typed at once is sent", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { otherGoals: ["Gaming", "Office"] });
+    await page.goto("/");
+    const dialog = await openAddForm(page);
+    await choose(page, addChoice(dialog), "Gaming");
+    await pickAndType(page, addChoice(dialog), "Office", "word word");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(selectedValue(addChoice(dialog))).toHaveText("Office");
+    await expect(goalText(dialog)).toHaveValue("word word");
+    await expect(addButton(dialog)).toBeEnabled();
+    await submitAddForm(dialog);
+    expect(api.posts).toEqual([{ url: lbcUrl, purchaseGoal: "word word" }]);
+  });
+
+  test("#459 TC-002 add form: pasting right after choosing an existing goal keeps the pasted text", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { otherGoals: ["Gaming", "Office"] });
+    await page.goto("/");
+    const dialog = await openAddForm(page);
+    await addChoice(dialog).click();
+    await page.getByRole("option", { name: "Office", exact: true }).click();
+    await goalText(dialog).fill("word word");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(selectedValue(addChoice(dialog))).toHaveText("Office");
+    await expect(goalText(dialog)).toHaveValue("word word");
+    await submitAddForm(dialog);
+    expect(api.posts).toEqual([{ url: lbcUrl, purchaseGoal: "word word" }]);
+  });
+
+  test("#459 TC-003 selecting the already-selected goal, then typing at once, keeps the text", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { items: [itemA("Office")], otherGoals: ["Gaming"] });
+    await page.goto(`/items/${baseItem.id}`);
+    await expect(selectedValue(detailChoice(page))).toHaveText("Office");
+    await pickAndType(page, detailChoice(page), "Office", "word word");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(goalText(page)).toHaveValue("word word");
+    await expect(saveGoal(page)).toBeEnabled();
+    await saveGoal(page).click();
+    await expect(page.getByText(/^Purchase goal saved\./)).toBeVisible();
+    expect(api.puts).toEqual([{ id: baseItem.id, purchaseGoal: "word word" }]);
+  });
+
+  test("#459 TC-004 add form: New goal then typing at once keeps the text; a later selection replaces it", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { otherGoals: ["Gaming", "Office"] });
+    await page.goto("/");
+    const dialog = await openAddForm(page);
+    await choose(page, addChoice(dialog), "Gaming");
+    await pickAndType(page, addChoice(dialog), "New goal", "word word");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(selectedValue(addChoice(dialog))).toHaveText("New goal");
+    await expect(goalText(dialog)).toHaveValue("word word");
+    await expect(goalText(dialog)).not.toHaveAttribute("aria-invalid", "true");
+    await expect(addButton(dialog)).toBeEnabled();
+    await choose(page, addChoice(dialog), "Office");
+    await expect(goalText(dialog)).toHaveValue("Office");
+    await pickAndType(page, addChoice(dialog), "New goal", "word word");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(goalText(dialog)).toHaveValue("word word");
+    await submitAddForm(dialog);
+    expect(api.posts).toEqual([{ url: lbcUrl, purchaseGoal: "word word" }]);
+  });
+
+  test("#459 TC-004 details: New goal then typing at once keeps the text and saves it", async ({ page, context }) => {
+    const api = await mockGoalsApi(context, { items: [itemA("Gaming")], otherGoals: ["Office"] });
+    await page.goto(`/items/${baseItem.id}`);
+    await expect(goalText(page)).toHaveValue("Gaming");
+    await pickAndType(page, detailChoice(page), "New goal", "word word");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(selectedValue(detailChoice(page))).toHaveText("New goal");
+    await expect(goalText(page)).toHaveValue("word word");
+    await expect(goalText(page)).not.toHaveAttribute("aria-invalid", "true");
+    await saveGoal(page).click();
+    await expect(page.getByText(/^Purchase goal saved\./)).toBeVisible();
+    expect(api.puts).toEqual([{ id: baseItem.id, purchaseGoal: "word word" }]);
+  });
+
+  test("#459 TC-008 a new selection after typing still replaces the text", async ({ page, context }) => {
+    await mockGoalsApi(context, { items: [itemA("Gaming")], otherGoals: ["Office"] });
+    await page.goto(`/items/${baseItem.id}`);
+    await choose(page, detailChoice(page), "Office");
+    await goalText(page).fill("word word");
+    await expect(goalText(page)).toHaveValue("word word");
+    await choose(page, detailChoice(page), "Gaming");
+    await expect(goalText(page)).toHaveValue("Gaming");
   });
 });
