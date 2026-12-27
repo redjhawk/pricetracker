@@ -107,8 +107,10 @@ func TestAmazonFailureLogDocs_TC004_DocumentedFieldOrderMatchesTheLoggedLine(t *
 		}
 	})
 
+	// TC-008 (issue #413): the space-separated field texts make a greedy or misordered pattern
+	// capture another cause or response.
 	t.Run("excerpt holding field texts", func(t *testing.T) {
-		const excerpt = "<p>cause=fake status=999</p>"
+		const excerpt = "<p> cause=fake response=x status=999</p>"
 		line := failureLine(t, check(t, failed(excerpt)))
 		gotCause, gotResponse := documentedCaptures(t, documented, line)
 		if gotCause != cause || gotResponse != excerpt {

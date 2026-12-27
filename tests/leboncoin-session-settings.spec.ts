@@ -1192,43 +1192,66 @@ async function arrowKeyBeforeFocusMoves(page: Page, key: "ArrowDown" | "ArrowUp"
 }
 
 test("TC-001 (#225) slow machine: Enter, ArrowDown, Enter at once opens Settings in each of 5 rounds", async ({ page, context }) => {
-  test.setTimeout(90_000);
+  // TC-010 and TC-011 (#413): 5 synthetic rounds, then 5 real-key rounds.
+  test.setTimeout(150_000);
   const api = await mockApi(context);
   const requests = await listReady(page);
   await throttleCpu(page, context);
   await menuTrigger(page).focus();
   const dialog = page.getByRole("dialog", { name: "Settings" });
+  const assertRound = async (round: string) => {
+    await expect(dialog, `Settings opened in ${round}`).toBeVisible();
+    await expect(page.locator("[role=dialog]:visible"), `one dialog in ${round}`).toHaveCount(1);
+    await expect(page.getByRole("menuitem"), `menu closed behind Settings in ${round}`).toHaveCount(0);
+    await expect(sessionField(page), `session field enabled in ${round}`).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog, `Settings closed in ${round}`).toBeHidden();
+    await expectMenuClosed(page);
+  };
+  // Synthetic rounds: the regression check of focusEntryFromTrigger.
   for (let round = 1; round <= 5; round += 1) {
     await arrowKeyBeforeFocusMoves(page, "ArrowDown");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
-    await expect(dialog, `Settings opened in round ${round}`).toBeVisible();
-    await expect(page.locator("[role=dialog]:visible")).toHaveCount(1);
-    await expect(page.getByRole("menuitem")).toHaveCount(0);
-    await expect(sessionField(page)).toBeEnabled();
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expectMenuClosed(page);
+    await assertRound(`synthetic round ${round}`);
+  }
+  // Real-key rounds (#413): real keys pressed in quick succession, handled by Carbon.
+  for (let round = 1; round <= 5; round += 1) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await assertRound(`real-key round ${round}`);
   }
   await expect(page).toHaveURL("/");
-  expect(api.gets).toBe(5);
-  expect([...requests].sort()).toEqual([...Array(5).fill(`GET ${claudeTokenPath}`), ...Array(5).fill(`GET ${settingsPath}`)]);
+  expect(api.gets).toBe(10);
+  expect([...requests].sort()).toEqual([...Array(10).fill(`GET ${claudeTokenPath}`), ...Array(10).fill(`GET ${settingsPath}`)]);
 });
 
 test("TC-003 (#225) slow machine: Enter, ArrowUp at once focuses the last entry, Settings, in each of 5 rounds", async ({ page, context }) => {
-  test.setTimeout(90_000);
+  // TC-010 and TC-011 (#413): 5 synthetic rounds, then 5 real-key rounds.
+  test.setTimeout(150_000);
   const api = await mockApi(context);
   const requests = await listReady(page);
   await throttleCpu(page, context);
   await menuTrigger(page).focus();
+  const assertRound = async (round: string) => {
+    await expectMenuOpen(page);
+    await expect(page.getByRole("menuitem", { name: "Settings", exact: true }), `Settings focused in ${round}`).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expectMenuClosed(page);
+    await expect(page.locator("[role=dialog]:visible"), `no dialog in ${round}`).toHaveCount(0);
+  };
+  // Synthetic rounds: the regression check of focusEntryFromTrigger.
   for (let round = 1; round <= 5; round += 1) {
     await arrowKeyBeforeFocusMoves(page, "ArrowUp");
     await page.keyboard.press("Enter");
-    await expectMenuOpen(page);
-    await expect(page.getByRole("menuitem", { name: "Settings", exact: true }), `Settings focused in round ${round}`).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expectMenuClosed(page);
-    await expect(page.locator("[role=dialog]:visible")).toHaveCount(0);
+    await assertRound(`synthetic round ${round}`);
+  }
+  // Real-key rounds (#413): real keys pressed in quick succession, handled by Carbon.
+  for (let round = 1; round <= 5; round += 1) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowUp");
+    await assertRound(`real-key round ${round}`);
   }
   await expect(page).toHaveURL("/");
   expect(requests).toEqual([]);
