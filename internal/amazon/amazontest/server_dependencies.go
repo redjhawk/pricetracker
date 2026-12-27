@@ -15,10 +15,6 @@ var helperImportPath = reflect.TypeOf(Request{}).PkgPath()
 
 // listServerDependencies runs go list -deps ./cmd/... in dir, with env added to the process
 // environment, and returns its standard output. Its error holds the Go tool's message.
-//
-// go list -deps resolves files only for the current GOOS/GOARCH and the default build tags,
-// so an import of the test helper in a build-constrained file (for example a
-// //go:build windows constraint or a _darwin.go file) is not seen.
 func listServerDependencies(dir string, env []string) (string, error) {
 	cmd := exec.Command("go", "list", "-deps", "./cmd/...")
 	cmd.Dir = dir

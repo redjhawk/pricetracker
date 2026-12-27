@@ -46,17 +46,13 @@ func StaleLock(t testing.TB, profile, host string) {
 }
 
 // BrowserProcesses lists the running processes whose command line contains profile, each as
-// "<pid>: <command line>" with the arguments separated by spaces. A process whose parent is listed
-// with the same command line is left out: it is a fork that has not run its own command yet, such as
-// the child a shell forks before it runs the next command, and its parent already stands for it.
+// "<pid>: <command line>" with the arguments separated by spaces.
 func BrowserProcesses(profile string) []string {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil
 	}
-	type process struct{ pid, ppid, cmdline string }
-	var matched []process
-	cmdlines := map[string]string{}
+	var found []string
 	for _, entry := range entries {
 		if _, err := strconv.Atoi(entry.Name()); err != nil {
 			continue
@@ -65,37 +61,9 @@ func BrowserProcesses(profile string) []string {
 		if err != nil || !strings.Contains(string(cmdline), profile) {
 			continue
 		}
-		p := process{entry.Name(), parentPID(entry.Name()), strings.ReplaceAll(string(cmdline), "\x00", " ")}
-		matched = append(matched, p)
-		cmdlines[p.pid] = p.cmdline
-	}
-	var found []string
-	for _, p := range matched {
-		if parent, ok := cmdlines[p.ppid]; ok && parent == p.cmdline {
-			continue
-		}
-		found = append(found, p.pid+": "+p.cmdline)
+		found = append(found, entry.Name()+": "+strings.ReplaceAll(string(cmdline), "\x00", " "))
 	}
 	return found
-}
-
-// parentPID returns the parent process number of pid read from /proc/<pid>/stat, or "" when it
-// cannot be read. The fields after the command name, which ends at the last ")", start with the
-// state and the parent process number.
-func parentPID(pid string) string {
-	stat, err := os.ReadFile(filepath.Join("/proc", pid, "stat"))
-	if err != nil {
-		return ""
-	}
-	end := strings.LastIndexByte(string(stat), ')')
-	if end < 0 {
-		return ""
-	}
-	fields := strings.Fields(string(stat[end+1:]))
-	if len(fields) < 2 {
-		return ""
-	}
-	return fields[1]
 }
 
 // KillBrowserOnProfile starts the browser of Browser on profile in its own process group, waits until

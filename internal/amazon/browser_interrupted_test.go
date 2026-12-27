@@ -271,10 +271,14 @@ func TestBrowserInterrupted_TC004_RealCheckInterruptedAroundADownloadWritesNoFil
 			var interruptAt atomic.Int64 // Unix nanoseconds
 			var mu sync.Mutex
 			var arrivedAt, flushedAt, wroteAt time.Time // wroteAt: the "while requested" download written and flushed
-			writeDownload := func(w http.ResponseWriter) {
+			// writeDownload writes and flushes the download; an error means it did not reach the browser.
+			writeDownload := func(w http.ResponseWriter) error {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.Header().Set("Content-Disposition", `attachment; filename="page.html"`)
-				io.WriteString(w, page+amazontest.DownloadMarker)
+				if _, err := io.WriteString(w, page+amazontest.DownloadMarker); err != nil {
+					return err
+				}
+				return http.NewResponseController(w).Flush()
 			}
 			waitUntil := func(r *http.Request, at time.Time) bool {
 				timer := time.NewTimer(time.Until(at))
@@ -301,21 +305,20 @@ func TestBrowserInterrupted_TC004_RealCheckInterruptedAroundADownloadWritesNoFil
 				interruption := time.Unix(0, interruptAt.Load())
 				if current == whileRequested {
 					if waitUntil(r, interruption.Add(100*time.Millisecond)) {
-						writeDownload(w)
-						http.NewResponseController(w).Flush()
-						mu.Lock()
-						if wroteAt.IsZero() {
-							wroteAt = time.Now()
+						if writeDownload(w) == nil && r.Context().Err() == nil {
+							mu.Lock()
+							if wroteAt.IsZero() {
+								wroteAt = time.Now()
+							}
+							mu.Unlock()
 						}
-						mu.Unlock()
 					}
 					return
 				}
 				if !waitUntil(r, interruption) {
 					return
 				}
-				writeDownload(w)
-				http.NewResponseController(w).Flush()
+				writeDownload(w) // the check below asserts nothing was written, whatever the outcome
 				mu.Lock()
 				if flushedAt.IsZero() {
 					flushedAt = time.Now()
@@ -350,7 +353,7 @@ func TestBrowserInterrupted_TC004_RealCheckInterruptedAroundADownloadWritesNoFil
 			mu.Unlock()
 			if test.mode == whileRequested {
 				if wrote.IsZero() {
-					t.Logf("download did not reach the browser: the request ended before the interruption plus 100 ms")
+					t.Logf("download did not reach the browser: the request ended before the download was written and flushed")
 				} else {
 					t.Logf("download reached the browser at %s, %v after the interruption", wrote.Format("15:04:05.000"), wrote.Sub(at))
 				}
