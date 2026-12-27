@@ -1,7 +1,7 @@
 # Technical specification: choose an existing purchase goal
 
-Status: ready; TS-GOAL-CHOICE-010–012 implemented (issue #373, maintenance: no behaviour change); TS-GOAL-CHOICE-013–015 implemented (issue #329, maintenance: no behaviour change); TS-GOAL-CHOICE-016–021 implemented (issue #412, maintenance: no behaviour change)
-Functional specification: [functional.md](functional.md) (ready, FR-GOAL-CHOICE-001–029)
+Status: ready; TS-GOAL-CHOICE-010–012 implemented (issue #373, maintenance: no behaviour change); TS-GOAL-CHOICE-013–015 implemented (issue #329, maintenance: no behaviour change); TS-GOAL-CHOICE-016–021 implemented (issue #412, maintenance: no behaviour change); TS-GOAL-CHOICE-022–027 specified (issue #459)
+Functional specification: [functional.md](functional.md) (ready, FR-GOAL-CHOICE-001–036)
 Test cases: issue #304 [testcases.md](../../changes/2026-11-24-0833-issue-304-ai-purchase-goal-let-the-user-to-choose/testcases.md) (TC-001–TC-014); issue #373 [testcases.md](../../changes/2026-11-27-2251-issue-373-fix-stale-doc-comment-on-store-purchaseg/testcases.md) (TC-001–TC-003); issue #329 [testcases.md](../../changes/2026-12-25-0005-issue-329-mark-purchase-goal-choice-as-implemented/testcases.md) (TC-001–TC-004); issue #412 [testcases.md](../../changes/2026-12-25-0438-issue-412-purchase-goal-limit-it-to-3-lines-and-30/testcases.md) (TC-019–TC-026)
 API: [API_SPECIFICATION.md](../../../API_SPECIFICATION.md), section "LeBoncoin purchase goal (2026-10-04)" → "List the existing purchase goals (issue #304)"
 Extends: [LeBoncoin purchase goal technical specification](../leboncoin-purchase-goal/technical.md)
@@ -311,3 +311,95 @@ Reason: FR-GOAL-CHOICE-023 and -027 (duplicated comparator, duplicated load and 
 ### Manual follow-ups
 
 None. `tests/purchase-goal-choice.spec.ts`, named by the issue, is not in `testMatch` of `playwright.config.ts` (owner-only file), so the e2e tests go into `tests/leboncoin-purchase-goal.spec.ts`.
+
+## Issue #459: text typed right after choosing a goal (FR-GOAL-CHOICE-030–036)
+
+Test cases: [issue #459 testcases.md](../../changes/2026-12-27-2234-issue-459-purchase-goal-find-and-fix-the-intermitt/testcases.md) (TC-001–TC-008). Tiers: frontend changes (one component); backend, API, persistence, migrations: not affected (no endpoint, field, schema or Go production change; `API_SPECIFICATION.md` unchanged).
+
+### Cause (FR-GOAL-CHOICE-031): application, and the test exposes it
+
+The cause is in the application, in `src/components/PurchaseGoalChoice.tsx`. Found by reading downshift 9.4 (`node_modules/downshift/dist/downshift.umd.js`, `useEnhancedReducer`, lines 2982–3023), which the Carbon `Dropdown` uses:
+
+- A click on an option dispatches a reducer action. The reducer runs and the component renders with the menu closed.
+- downshift calls the change handlers (`onSelectedItemChange`, hence our `onChange`, and `onStateChange`) later, in a `useEffect` after that render, and calls them with `lastAction.props`, the props captured when the action was dispatched.
+- Our handler `select(option)` then calls `onChange({ option, text: <the goal's text or ""> })`, which replaces the whole text. It does not look at what the operator typed in between.
+
+Sequence that loses the typed text (TC-015, after selecting the stored goal following "Office"):
+
+1. The click renders the menu closed. The test's `choose` helper returns at once, because it waits only for the options to disappear.
+2. The test fills "Goal text" with `word word`. The field's `onChange` calls `onChange({ ...value, text: "word word" })` with `value` still holding the previous selection ("Office").
+3. downshift's pending effect runs (React flushes pending passive effects before it renders the update from step 2) and calls `select(stored goal)` after the typed update. The last update wins: the option is the stored goal and the text is the stored over-limit goal again, so the field is invalid and **Save goal** disabled for as long as the test waits.
+
+The window is a few milliseconds, which makes the failure intermittent. The same window exists for the keyboard re-selection path (`onStateChange` calling `select(selected)` with the `selected` of the dispatch-time render) and in the add-item form. The test is not wrong to type at once: the operator can do the same. The test is changed as well (below) so that it also no longer depends on timing.
+
+### Requirement mapping
+
+| Technical ID | Functional IDs | Technical solution |
+| --- | --- | --- |
+| TS-GOAL-CHOICE-022 | FR-GOAL-CHOICE-030, -035 | `PurchaseGoalChoice` ignores the stale part of a late selection: a selection applied after the operator typed keeps the typed text and still sets the option. See "Frontend". |
+| TS-GOAL-CHOICE-023 | FR-GOAL-CHOICE-031 | This section ("Cause") and the pull request description say: cause in the application. |
+| TS-GOAL-CHOICE-024 | FR-GOAL-CHOICE-032, -033 | The `choose` helper of `tests/leboncoin-purchase-goal.spec.ts` waits for the selected value to show the chosen label before it returns, so every select-then-type test waits for the state the selection produces. TC-015 assertions unchanged. |
+| TS-GOAL-CHOICE-025 | FR-GOAL-CHOICE-034 | TC-015 passes 50 times with `--repeat-each=50`; checked by the verification stage, not by a test. |
+| TS-GOAL-CHOICE-026 | FR-GOAL-CHOICE-035 | No other file under `src/` changes; existing suites unchanged and green. |
+| TS-GOAL-CHOICE-027 | FR-GOAL-CHOICE-036 | The `Status:` line of `functional.md` and the status cell of the Purchase goal choice row of `doc/FUNCTIONAL_SPECIFICATIONS.md` end as FR-GOAL-CHOICE-036 states (the `specified` form is replaced); the `Status:` line of this file lists TS-GOAL-CHOICE-022–027 as implemented (issue #459). |
+
+### Frontend (`src/components/PurchaseGoalChoice.tsx`, only file under `src/`)
+
+Add in the component, in choice mode:
+
+- `const typed = useRef<{ text: string } | null>(null)`: the last text typed in "Goal text", set in the field's `onChange` before it calls `onChange` (`typed.current = { text: event.target.value }`).
+- `const typedAtRender = typed.current` read in the render body. Each render therefore holds the typing state that was current when its handlers were created.
+- `select(option)` becomes: `const text = typed.current !== typedAtRender && typed.current ? typed.current.text : option.kind === "existing" ? option.goal : ""`, then `onChange({ option, text })`. A selection whose handler was created before the latest typing (a late downshift callback) keeps the typed text and still sets the option, so the drop-down shows what the operator chose. A selection made after the last typing (the handler comes from a render that saw it) behaves as before: it replaces the text (FR-GOAL-CHOICE-014).
+- Both callers use the same `select`: `onChange` of the `Dropdown` and the re-selection branch of `onStateChange`. The condition on `changes` and the downshift type constants stay as they are.
+- Free-text mode and the loading state are unchanged. No change in `PurchaseGoal.tsx`, `AddItemModal.tsx` or `purchaseGoalChoice.ts`. A new selection after typing still replaces the text, because the dispatch-time render of that click has seen the typing.
+
+Concurrency: the ref is written in an event handler and read in handlers and in the render body, with no async work of our own. If the polling re-syncs `choice` while the operator is not dirty, nothing changes (typing sets `dirty`).
+
+Compatibility: no prop, id, label or text changes; no API or storage change.
+
+### Tests
+
+| Test case | Test file | Notes |
+| --- | --- | --- |
+| TC-001, TC-002, TC-003, TC-004 | `tests/leboncoin-purchase-goal.spec.ts` | Titles start `#459 TC-00N`. They select with a helper that does not wait for the selected value (a new `pick`, same clicks as `choose` without the final wait) and fill at once, then check the field, the validity mark, the helper text, the button and the request body. |
+| TC-005 | `tests/leboncoin-purchase-goal.spec.ts` | TC-015 of issue #412: same assertions in the same order. Verified with `--repeat-each=50`. |
+| TC-006, TC-007 | `internal/docs/goal_459_docs_test.go` (new) | Go tests that read the repository files (the pattern of `internal/docs/status_test.go`), instead of the `scripts/*.test.mjs` of the test case catalogue: `scripts/` is outside the paths the code stages may edit. |
+| TC-008 | existing suites | `go test ./...`, `npm run build`, `npx playwright test`. |
+
+TC-006 checks `tests/leboncoin-purchase-goal.spec.ts` and `playwright.config.ts` for `waitForTimeout`, `toPass` and `retries` above 0, ignoring the occurrences already on the base branch (the base branch has three `waitForTimeout` calls, at the issue #412 TC-013 test and two others, that this change leaves as is: the test compares the number of occurrences with that number, 3, and expects none of `toPass` and `retries`), and checks this entry for the select-then-type tests below.
+
+`internal/docs/status_test.go` compares the status line and the index cell for equality; the tests stage appends the FR-GOAL-CHOICE-036 suffix to its two expected strings (`wantIndexStatus`, `wantStatusLine`).
+
+The tests of TC-001 to TC-004 show the fix only when the late selection lands after the typing, which depends on timing. The tests stage may make that deterministic, for example by clicking the option and firing the input in the same `page.evaluate` task; no fixed delay and no retry may be used.
+
+### Other tests of the file that select and then type (FR-GOAL-CHOICE-032)
+
+All use `choose`, which now waits for the selected value to read the chosen label, so each waits for the state the selection produces:
+
+- TC-014 "details: over-limit New goal text and edited existing goal disable Save goal": `choose("New goal")` then `fill`, `choose("Office")` then `fill`: waiting added through `choose`.
+- TC-015: `choose(storedLongLabel)` then `fill("word word")`: waiting added through `choose`; the added waits do not remove or weaken an assertion.
+- TC-016 "an over-limit existing goal chosen in the add form disables Add item": `choose(storedLongLabel)` then `fill("word word")`: waiting added through `choose`.
+- Every other test of the file that calls `choose` and then fills "Goal text" (the issue #304 add-form and details tests with "New goal", "Gaming" or "install a light Linux…", for example around lines 394–506, 627 and 729 of the file on the base branch) gets the same wait through `choose`; none of them needs its own change.
+- Tests that use the keyboard to select (the re-selection test with `ControlOrMeta+End` and `keyboard.type`) wait for the field or the selected value with an assertion before they type, as on the base branch; the tests stage confirms this when it reads them and adds an assertion on `selectedValue` if one is missing.
+
+`choose` change: after the options disappear, `await expect(selectedValue(combobox)).toHaveText(label)`. For "No goal" and "New goal" the label is the shown text; for goals it is the four-word label already passed. This is an observable state (the drop-down shows the choice once the selection is applied), not a delay.
+
+### Refactoring
+
+None beyond the fix. Reason for staying narrow: the cause is one handler in one component; the downshift callback timing is library behaviour and `downshift` must not become a direct dependency (see "`PurchaseGoalChoice` component").
+
+### Risks
+
+- The guard compares ref identities; a handler created from a render that has seen the typing is never treated as stale, so a legitimate new selection still replaces the text (TC-004 corner case, FR-GOAL-CHOICE-014 tests of issue #304).
+- Unknown remaining race: not found; TC-015 over 50 runs is the check (FR-GOAL-CHOICE-034).
+
+### Manual follow-ups
+
+None. The change needs no CI, dependency or configuration change. It adds tests for new behaviour, so the normal TDD red gate applies for TC-006/TC-007 (documentation not yet updated); TC-001–TC-004 guard the behaviour and may pass before the fix when the timing does not hit.
+
+### Files to change
+
+- `src/components/PurchaseGoalChoice.tsx` (production).
+- `tests/leboncoin-purchase-goal.spec.ts` (`choose` wait, `pick` helper, new `#459` tests).
+- `internal/docs/goal_459_docs_test.go` (new), `internal/docs/status_test.go` (two expected strings).
+- `doc/specifications/purchase-goal-choice/functional.md` (status line), `doc/FUNCTIONAL_SPECIFICATIONS.md` (row), this file (status line).
