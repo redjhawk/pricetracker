@@ -1,9 +1,7 @@
 package amazontest
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -364,16 +362,4 @@ func TestAssertNoDownload_TC005_PassesOnBrowserProfile(t *testing.T) {
 
 	failed, message := runCheck(t, []string{"page.html"}, profile, home)
 	assertPasses(t, failed, message)
-}
-
-// TC-006
-func TestAssertNoDownload_TC006_ChangeLeavesApplicationUntouched(t *testing.T) {
-	// Issue #208: the leftover scratch file stays absent.
-	scratch := filepath.Join("..", "..", "service", "zz_scratch_docs_test.go")
-	if _, err := os.Stat(scratch); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("%s exists or cannot be checked: %v", scratch, err)
-	}
-
-	// Issue #244: whether the server depends on the test helper is checked from the Go tool's
-	// dependency listing by TestServerDoesNotDependOnTestHelper, not by a search of the source.
 }

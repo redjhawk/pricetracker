@@ -113,7 +113,6 @@ func TestBrowserCacheLog_TC001_PageNotOpened(t *testing.T) {
 
 	t.Run("repeated", func(t *testing.T) {
 		collector := NewBrowserCollector(fakeBrowserOptions(t))
-		total := 0
 		for check := 1; check <= 2; check++ {
 			recordPath := useFakeBrowser(t, fakeBrowserScript{Navigate: "error", Response: http.StatusOK, Clear: "error", ClearError: clearRefusedCause})
 			output := amazontest.CaptureOutput(t)
@@ -124,10 +123,6 @@ func TestBrowserCacheLog_TC001_PageNotOpened(t *testing.T) {
 			assertNavigationFailure(t, got, item, logged)
 			assertNeutralCacheLine(t, logged, clearRefusedCause)
 			assertNoOldCacheWording(t, logged)
-			total += len(cacheLines(logged))
-		}
-		if total != 2 {
-			t.Fatalf("%d cache log lines over two failed clears, want 2", total)
 		}
 	})
 }

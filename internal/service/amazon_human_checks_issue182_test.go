@@ -7,7 +7,7 @@ import (
 
 // Tests of issue #182 for a behaviour of issue #168 that shipped without one: an Amazon item stopped at
 // its scheduled time and restarted by a Refresh price is not checked again by the next scheduled run.
-// TC-001 to TC-003 are in TestAmazonHumanChecks_TC032_NoDuplicateCheckWhileOneIsRunning; TC-002, TC-005
+// TC-001 and TC-003 are in TestAmazonHumanChecks_TC032_NoDuplicateCheckWhileOneIsRunning; TC-002, TC-005
 // and TC-006 are checks recorded in the change folder's no-tests.md.
 
 // TC-004

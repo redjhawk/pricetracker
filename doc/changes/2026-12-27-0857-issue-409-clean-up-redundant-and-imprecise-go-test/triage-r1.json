@@ -1,0 +1,7 @@
+[
+  {"id": "R1-01", "blocking": true, "fix": "code", "reason": "The diff changes the behaviour of the exported BrowserProcesses helper in a non-test file (internal/amazon/amazontest/browser_profile.go, +38 lines). FR-TEST-HYG-178 and the issue scope forbid that, and the change contradicts FR-TEST-HYG-116. The TS-TEST-HYG-151 edit has no requirement behind it either.", "followup": "none"},
+  {"id": "R1-02", "blocking": true, "fix": "tests", "reason": "In browser_interrupted_test.go:304-310, wroteAt is set even when the write or the Flush fails, so the log can say 'download reached the browser' when it did not. That breaks FR-TEST-HYG-177 ('nothing is recorded when the request ended first'). The fix is in a locked test file.", "followup": "none"},
+  {"id": "R1-03", "blocking": false, "reason": "t.Error(fmt.Sprintf(...)) is correct but non-idiomatic; t.Errorf is simpler.", "followup": "note", "todo": "Replace `t.Error(fmt.Sprintf(...))` with `t.Errorf(...)` in internal/amazon/browser_profile_test.go:514."},
+  {"id": "R1-04", "blocking": false, "reason": "The bool out-pointers are a style concern; behaviour is correct.", "followup": "note", "todo": "Make holdAfterOutputSignal in internal/amazon/browser_profile_test.go:418 return a result struct instead of writing through bool out-pointers."},
+  {"id": "R1-05", "blocking": false, "reason": "FR-TEST-HYG-177 asks for this diagnostic log, so it is required and was never meant to be asserted. Its correctness is handled under R1-02.", "followup": "none"}
+]

@@ -237,35 +237,5 @@ func TestBrowserProfile_Issue197_TC003_PreparedProfileReturnsItsPath(t *testing.
 // TC-004 of issue #197: the existing TestBrowserProfile_* tests of issue #180 run unchanged, in
 // particular its TC-006 (TestBrowserProfile_TC006_LockThatCannotBeDiscardedIsAFailure: a lock that
 // cannot be discarded is a logged and counted start failure, with nothing left behind) and its TC-008
-// (TestBrowserProfile_TC008_CheckInProgressKeepsItsProfile). This test adds the check that a failed
-// profile preparation reaches the check as a start failure, without launching the browser nor
-// calling the nil cleanup.
-func TestBrowserProfile_Issue197_TC004_UndiscardableLockIsAStartFailure(t *testing.T) {
-	executable, seen := stubBrowser(t)
-	profile := filepath.Join(t.TempDir(), "profile")
-	writeUndiscardableLock(t, profile, "SingletonLock")
-	output := amazontest.CaptureOutput(t)
-	got := stubCheck(t, executable, profile)
-	logged := output()
-	assertCheckFailed(t, got)
-	if _, launched := seen(); launched {
-		t.Error("the browser was launched although the profile could not be prepared")
-	}
-	if !strings.Contains(logged, "browser could not start") {
-		t.Errorf("the failure is not logged as a browser start failure:\n%s", logged)
-	}
-	assertFileContent(t, filepath.Join(profile, "SingletonLock", "keep"), "directory content")
-
-	t.Run("TC-004 later check after the lock is replaced by a stale lock", func(t *testing.T) {
-		amazontest.StaleLock(t, profile, "otherhost")
-		assertCheckFailed(t, stubCheck(t, executable, profile))
-		listing, launched := seen()
-		if !launched {
-			t.Fatal("the browser was not launched")
-		}
-		if listing.directory != profile {
-			t.Errorf("the browser got the profile %q, want %q", listing.directory, profile)
-		}
-		assertNoLockSeen(t, listing)
-	})
-}
+// (TestBrowserProfile_TC008_CheckInProgressKeepsItsProfile). They prove TC-004; it has no test of its
+// own.

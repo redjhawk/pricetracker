@@ -25,12 +25,11 @@ func TestBrowserEmptyErrorStatus_Issue185_TC003_ClassifiedByStatus(t *testing.T)
 		{http.StatusTooManyRequests, false},
 	}
 	for _, row := range cases {
-		status := row.status
-		t.Run("HTTP "+strconv.Itoa(status), func(t *testing.T) {
+		t.Run("HTTP "+strconv.Itoa(row.status), func(t *testing.T) {
 			server := errorPageServer(t, func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.Header().Set("Cache-Control", "no-store")
-				w.WriteHeader(status)
+				w.WriteHeader(row.status)
 			}, amazonUsedOffer(t))
 			collector := NewBrowserCollector(testBrowserOptions(t, server.URL))
 
@@ -40,19 +39,19 @@ func TestBrowserEmptyErrorStatus_Issue185_TC003_ClassifiedByStatus(t *testing.T)
 			if server.Count("/dp/B0PRICE001") == 0 {
 				t.Fatalf("the browser did not request the product page: %+v", server.Requests())
 			}
-			if got.HTTPStatus != status {
-				t.Fatalf("HTTP status %d recorded for an empty HTTP %d answer: %+v", got.HTTPStatus, status, got)
+			if got.HTTPStatus != row.status {
+				t.Fatalf("HTTP status %d recorded for an empty HTTP %d answer: %+v", got.HTTPStatus, row.status, got)
 			}
 			if row.unavailable {
 				if got.Result != "unavailable" || got.Message != unavailableMessage {
-					t.Fatalf("HTTP %d with an empty body, want unavailable: %+v (requests %+v)", status, got, server.Requests())
+					t.Fatalf("HTTP %d with an empty body, want unavailable: %+v (requests %+v)", row.status, got, server.Requests())
 				}
 				return
 			}
 			if got.Result != "request_error" || got.Message != amazonCheckFailedMessage || got.SecondHandStatus != "check_error" {
-				t.Fatalf("HTTP %d with an empty body, want a failure: %+v (requests %+v)", status, got, server.Requests())
+				t.Fatalf("HTTP %d with an empty body, want a failure: %+v (requests %+v)", row.status, got, server.Requests())
 			}
-			cause := fmt.Sprintf("Amazon returned HTTP %d", status)
+			cause := fmt.Sprintf("Amazon returned HTTP %d", row.status)
 			if got.FailureCause != cause {
 				t.Fatalf("failure cause %q, want %q: %+v", got.FailureCause, cause, got)
 			}
