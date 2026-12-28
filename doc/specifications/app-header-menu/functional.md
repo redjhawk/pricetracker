@@ -37,7 +37,7 @@ Excluded: user accounts, login/logout, user names or avatars, per-user preferenc
 
 ## Open questions
 
-Issue #115 adds an **Information** entry to this menu; see [application information](../app-information/functional.md) (FR-APP-INFO-*), which prevails over the single-entry statements above.
+Issue #115 adds an **Information** entry to this menu; see [application information](../app-information/functional.md) (FR-APP-INFO-*), which prevails over the single-entry statements above. Issue #277 adds **Change password** (user and administrator) and **Log out everywhere** (user) before **Log out**; see FR-ACCOUNT-001 in [account management](../account-management/functional.md).
 
 None affecting this handoff. Menu contents are exactly what the user requested (one Settings link); additional entries are out of scope until requested.
 
