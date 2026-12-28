@@ -14,7 +14,7 @@ PriceFollower is a self-hosted price tracker for European Amazon and French LeBo
 - Manually refresh an item from its details page.
 - Keep checking after stale prices or collection failures.
 - Delete tracked products and their stored price history.
-- Use one shared collection without login, or add local users: each user logs in and has their own items, Claude token and LeBoncoin session; an `admin` account only manages users.
+- Use one shared collection without login, or add local users: each user logs in and has their own items, Claude token and LeBoncoin session, and changes their own password; an `admin` account only manages users (adds them with a temporary password, resets passwords, ends sessions and removes users).
 - Run the backend and React frontend in development mode with sample data.
 - Build a self-contained Linux amd64 executable with the frontend embedded, published as a GitHub release on every merge.
 

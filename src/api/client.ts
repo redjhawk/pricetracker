@@ -14,6 +14,12 @@ export class ApiError extends Error {
 
 export const authRequiredEvent = "pricefollower:auth-required";
 
+// failureMessage is the server's message of an API error, or the unreachable-server message
+// for anything else (a network failure rejects fetch with a browser-specific TypeError).
+export function failureMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : "The server could not be reached.";
+}
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,

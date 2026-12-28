@@ -1,6 +1,6 @@
 # Functional specification: account management
 
-Status: specified (issue #277)
+Status: implemented (issue #277)
 Owner: functional specification agent
 User decision/reference: GitHub issue #277 ("Account management: change password, remove users and end sessions") and the owner's answers in its comments of 2026-12-28 (answers 1–15 and 21), recorded below as D-27 to D-40.
 

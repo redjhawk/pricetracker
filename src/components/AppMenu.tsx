@@ -5,6 +5,8 @@ import { UserAvatar } from "@carbon/icons-react";
 interface Props {
   onOpenInformation?: () => void;
   onOpenSettings?: () => void;
+  onChangePassword?: () => void;
+  onLogoutEverywhere?: () => void;
   onLogout?: () => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
 }
@@ -20,7 +22,7 @@ function focusEntryFromTrigger(trigger: HTMLElement, step: 1 | -1) {
   return true;
 }
 
-export default function AppMenu({ onOpenInformation, onOpenSettings, onLogout, triggerRef }: Props) {
+export default function AppMenu({ onOpenInformation, onOpenSettings, onChangePassword, onLogoutEverywhere, onLogout, triggerRef }: Props) {
   const [open, setOpen] = useState(false);
 
   // Carbon moves focus into the menu only once it is placed; keys pressed earlier reach the trigger.
@@ -46,6 +48,8 @@ export default function AppMenu({ onOpenInformation, onOpenSettings, onLogout, t
     >
       {onOpenInformation && <OverflowMenuItem itemText="Information" onClick={onOpenInformation} />}
       {onOpenSettings && <OverflowMenuItem itemText="Settings" onClick={onOpenSettings} />}
+      {onChangePassword && <OverflowMenuItem itemText="Change password" onClick={onChangePassword} />}
+      {onLogoutEverywhere && <OverflowMenuItem itemText="Log out everywhere" onClick={onLogoutEverywhere} />}
       {onLogout && <OverflowMenuItem itemText="Log out" onClick={onLogout} />}
     </OverflowMenu>
   );

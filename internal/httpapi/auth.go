@@ -11,19 +11,30 @@ import (
 	"time"
 
 	"pricefollower.local/internal/service"
+	"pricefollower.local/internal/store"
 	"pricefollower.local/internal/version"
 )
 
 const sessionCookie = "pricefollower_session"
 
 type userJSON struct {
-	Username string `json:"username"`
-	Role     string `json:"role"`
+	Username           string `json:"username"`
+	Role               string `json:"role"`
+	MustChangePassword bool   `json:"mustChangePassword"`
 }
 
 type adminUserJSON struct {
-	Username    string     `json:"username"`
-	LastLoginAt *time.Time `json:"lastLoginAt"`
+	Username           string     `json:"username"`
+	LastLoginAt        *time.Time `json:"lastLoginAt"`
+	MustChangePassword bool       `json:"mustChangePassword"`
+}
+
+func newUserJSON(user store.User) userJSON {
+	return userJSON{Username: user.Username, Role: user.Role, MustChangePassword: user.TemporaryPassword}
+}
+
+func newAdminUserJSON(user store.User) adminUserJSON {
+	return adminUserJSON{Username: user.Username, LastLoginAt: user.LastLoginAt, MustChangePassword: user.TemporaryPassword}
 }
 
 // handleAPI applies the access rules before routing, after the request checks of API_SPECIFICATION.md:
@@ -42,6 +53,11 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	user, loggedIn, err := s.service.SessionUser(r.Context(), sessionToken(r))
 	if err != nil {
 		serverError(w, err)
+		return
+	}
+	if loggedIn && user.TemporaryPassword {
+		// Issue #277: an account with a temporary password may only use /api/v1/auth/*.
+		writeError(w, http.StatusForbidden, "PASSWORD_CHANGE_REQUIRED", "Choose your own password to continue.")
 		return
 	}
 	isAdmin := loggedIn && user.Role == "admin"
@@ -111,7 +127,8 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if loggedIn {
-			current = &userJSON{Username: user.Username, Role: user.Role}
+			value := newUserJSON(user)
+			current = &value
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"mode": mode, "user": current, "version": version.Current()})
 	case "/api/v1/auth/login":
@@ -128,7 +145,7 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		setSessionCookie(w, r, token, int(service.SessionDuration.Seconds()))
-		writeJSON(w, http.StatusOK, map[string]any{"user": userJSON{Username: user.Username, Role: user.Role}})
+		writeJSON(w, http.StatusOK, map[string]any{"user": newUserJSON(user)})
 	case "/api/v1/auth/logout":
 		if !allowMethod(w, r, http.MethodPost) {
 			return
@@ -139,16 +156,70 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 		}
 		setSessionCookie(w, r, "", -1)
 		w.WriteHeader(http.StatusNoContent)
+	case "/api/v1/auth/logout-all":
+		if !allowMethod(w, r, http.MethodPost) {
+			return
+		}
+		if err := s.service.LogoutEverywhere(r.Context(), sessionToken(r)); err != nil {
+			serviceError(w, err)
+			return
+		}
+		setSessionCookie(w, r, "", -1)
+		w.WriteHeader(http.StatusNoContent)
+	case "/api/v1/auth/password":
+		s.handleChangePassword(w, r)
 	default:
 		writeError(w, http.StatusNotFound, "ROUTE_NOT_FOUND", "API route was not found.")
 	}
 }
 
+const adminUsersRoute = "/api/v1/admin/users"
+
 func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/api/v1/admin/users" {
+	if r.URL.Path == adminUsersRoute {
+		s.handleAdminUsers(w, r)
+		return
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, adminUsersRoute+"/")
+	username, action, _ := strings.Cut(rest, "/")
+	if !ok || username == "" || strings.Contains(action, "/") {
 		writeError(w, http.StatusNotFound, "ROUTE_NOT_FOUND", "API route was not found.")
 		return
 	}
+	switch action {
+	case "":
+		if allowMethod(w, r, http.MethodDelete) {
+			s.answerAdminAction(w, s.service.RemoveUser(r.Context(), username))
+		}
+	case "reset-password":
+		if !allowMethod(w, r, http.MethodPost) {
+			return
+		}
+		user, password, err := s.service.ResetUserPassword(r.Context(), username)
+		if err != nil {
+			serviceError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"user": newAdminUserJSON(user), "temporaryPassword": password})
+	case "end-sessions":
+		if allowMethod(w, r, http.MethodPost) {
+			s.answerAdminAction(w, s.service.EndUserSessions(r.Context(), username))
+		}
+	default:
+		writeError(w, http.StatusNotFound, "ROUTE_NOT_FOUND", "API route was not found.")
+	}
+}
+
+// answerAdminAction answers 204 for a successful action without a body.
+func (s *Server) answerAdminAction(w http.ResponseWriter, err error) {
+	if err != nil {
+		serviceError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		users, err := s.service.ListUsers(r.Context())
@@ -158,20 +229,21 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		}
 		list := make([]adminUserJSON, 0, len(users))
 		for _, user := range users {
-			list = append(list, adminUserJSON{Username: user.Username, LastLoginAt: user.LastLoginAt})
+			list = append(list, newAdminUserJSON(user))
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"users": list})
 	case http.MethodPost:
-		var body struct{ Username, Password string }
+		// A password field, if sent, is ignored: the server generates a temporary one (issue #277).
+		var body struct{ Username string }
 		if !decodeCredentials(w, r, &body) {
 			return
 		}
-		user, err := s.service.CreateUser(r.Context(), body.Username, body.Password)
+		user, password, err := s.service.AddUser(r.Context(), body.Username)
 		if err != nil {
 			serviceError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusCreated, map[string]any{"user": adminUserJSON{Username: user.Username}})
+		writeJSON(w, http.StatusCreated, map[string]any{"user": newAdminUserJSON(user), "temporaryPassword": password})
 	default:
 		w.Header().Set("Allow", "GET, POST")
 		writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "This method is not allowed for the route.")
@@ -215,15 +287,51 @@ func clientAddress(r *http.Request) string {
 
 // decodeCredentials reads one small JSON object with string username and password fields.
 func decodeCredentials(w http.ResponseWriter, r *http.Request, body any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	if err := decodeJSONBody(w, r, body, 4096); err != nil {
+		writeInvalidJSON(w)
+		return false
+	}
+	return true
+}
+
+func writeInvalidJSON(w http.ResponseWriter) {
+	writeError(w, http.StatusBadRequest, "INVALID_JSON", "Request body must be valid JSON.")
+}
+
+// decodeJSONBody reads exactly one JSON value of at most limit bytes into body.
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, body any, limit int64) error {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	decoder := json.NewDecoder(r.Body)
 	err := decoder.Decode(body)
 	if err == nil && !errors.Is(decoder.Decode(&struct{}{}), io.EOF) {
 		err = errors.New("more than one JSON value")
 	}
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "INVALID_JSON", "Request body must be valid JSON.")
-		return false
+	return err
+}
+
+// handleChangePassword serves POST /api/v1/auth/password (issue #277). Without a valid login
+// session the answer is 401 whatever the body.
+func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	if !allowMethod(w, r, http.MethodPost) {
+		return
 	}
-	return true
+	var body struct {
+		CurrentPassword         string `json:"currentPassword"`
+		NewPassword             string `json:"newPassword"`
+		NewPasswordConfirmation string `json:"newPasswordConfirmation"`
+	}
+	if err := decodeJSONBody(w, r, &body, 8192); err != nil {
+		if _, loggedIn, sessionErr := s.service.SessionUser(r.Context(), sessionToken(r)); sessionErr == nil && !loggedIn {
+			writeError(w, http.StatusUnauthorized, "AUTH_REQUIRED", "Log in to continue.")
+			return
+		}
+		writeInvalidJSON(w)
+		return
+	}
+	err := s.service.ChangePassword(r.Context(), clientAddress(r), sessionToken(r), body.CurrentPassword, body.NewPassword, body.NewPasswordConfirmation)
+	if err != nil {
+		serviceError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

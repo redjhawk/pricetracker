@@ -20,10 +20,13 @@ import {
   refreshItem,
   requestAiReview,
 } from "./api/items";
-import { getSession, logout, type SessionState } from "./api/auth";
-import { authRequiredEvent } from "./api/client";
+import { getSession, logout, logoutEverywhere, type SessionState } from "./api/auth";
+import { authRequiredEvent, failureMessage } from "./api/client";
+import AccountNotice, { type Notice } from "./components/AccountNotice";
 import AddItemModal from "./components/AddItemModal";
 import AdminPage from "./components/AdminPage";
+import ChangePasswordModal from "./components/ChangePasswordModal";
+import ChangePasswordScreen from "./components/ChangePasswordScreen";
 import LoginPage from "./components/LoginPage";
 import AppMenu from "./components/AppMenu";
 import DeleteModal from "./components/DeleteModal";
@@ -75,6 +78,9 @@ export default function App() {
     );
   }
   if (!session) return <Loading description="Loading Price follower" />;
+  if (session.user?.mustChangePassword) {
+    return <ChangePasswordScreen onLogout={() => void handleLogout()} />;
+  }
   if (session.user?.role === "admin") {
     return <AdminApp username={session.user.username} onLogout={() => void handleLogout()} />;
   }
@@ -90,21 +96,50 @@ export default function App() {
   );
 }
 
+const passwordChangedNotice: Notice = { kind: "success", title: "Password changed. Your other sessions have ended." };
+
+// usePasswordChange holds the Change password dialog and the account notice of an app shell.
+function usePasswordChange() {
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const closePassword = useCallback(() => setPasswordOpen(false), []);
+  const passwordChanged = useCallback(() => {
+    setPasswordOpen(false);
+    setNotice(passwordChangedNotice);
+  }, []);
+  return { passwordOpen, openPassword: () => setPasswordOpen(true), closePassword, passwordChanged, notice, setNotice };
+}
+
 function AdminApp({ username, onLogout }: { username: string; onLogout: () => void }) {
   const [informationOpen, setInformationOpen] = useState(false);
+  const account = usePasswordChange();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   return (
     <>
       <AppHeader>
-        <AppMenu onOpenInformation={() => setInformationOpen(true)} onLogout={onLogout} triggerRef={menuButtonRef} />
+        <AppMenu
+          onOpenInformation={() => setInformationOpen(true)}
+          onChangePassword={account.openPassword}
+          onLogout={onLogout}
+          triggerRef={menuButtonRef}
+        />
       </AppHeader>
       <Content className="app-content">
-        <main id="main-content" className="page-shell"><AdminPage /></main>
+        <main id="main-content" className="page-shell">
+          <AccountNotice notice={account.notice} onClose={() => account.setNotice(null)} />
+          <AdminPage />
+        </main>
       </Content>
       <InformationModal
         open={informationOpen}
         username={username}
         onClose={() => setInformationOpen(false)}
+        launcherButtonRef={menuButtonRef}
+      />
+      <ChangePasswordModal
+        open={account.passwordOpen}
+        onClose={account.closePassword}
+        onChanged={account.passwordChanged}
         launcherButtonRef={menuButtonRef}
       />
     </>
@@ -148,8 +183,20 @@ function TrackerApp({ openMode, username, onLogout }: { openMode: boolean; usern
   const [deleteTarget, setDeleteTarget] = useState<TrackedItem | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [informationOpen, setInformationOpen] = useState(false);
+  const account = usePasswordChange();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const itemId = getItemId(pathname);
+  const loggedIn = username !== null;
+
+  // Log out everywhere (FR-ACCOUNT-015): no confirmation; on failure the page stays.
+  async function handleLogoutEverywhere() {
+    try {
+      await logoutEverywhere();
+      window.location.assign("/");
+    } catch (error) {
+      account.setNotice({ kind: "error", title: "Could not end sessions", subtitle: failureMessage(error) });
+    }
+  }
 
   const refreshItems = useCallback(async (quiet = false): Promise<TrackedItem[] | null> => {
     try {
@@ -321,6 +368,8 @@ function TrackerApp({ openMode, username, onLogout }: { openMode: boolean; usern
         <AppMenu
           onOpenInformation={() => setInformationOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
+          onChangePassword={loggedIn ? account.openPassword : undefined}
+          onLogoutEverywhere={loggedIn ? () => void handleLogoutEverywhere() : undefined}
           onLogout={onLogout}
           triggerRef={menuButtonRef}
         />
@@ -328,6 +377,7 @@ function TrackerApp({ openMode, username, onLogout }: { openMode: boolean; usern
 
       <Content className="app-content">
         <main id="main-content" className="page-shell">
+          <AccountNotice notice={account.notice} onClose={() => account.setNotice(null)} />
           {showingDetail ? (
             detailLoading ? (
               <InlineLoading description="Loading item details…" />
@@ -392,6 +442,12 @@ function TrackerApp({ openMode, username, onLogout }: { openMode: boolean; usern
         open={informationOpen}
         username={username}
         onClose={() => setInformationOpen(false)}
+        launcherButtonRef={menuButtonRef}
+      />
+      <ChangePasswordModal
+        open={account.passwordOpen}
+        onClose={account.closePassword}
+        onChanged={account.passwordChanged}
         launcherButtonRef={menuButtonRef}
       />
     </>
