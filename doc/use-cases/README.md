@@ -33,6 +33,8 @@ Each use case is stored in its own file. Related use cases are grouped by subjec
 - [UC-GOAL-CHOICE-007 — Add an Amazon item while a goal is chosen](purchase-goal-choice/UC-GOAL-CHOICE-007-add-amazon-item-with-goal-chosen.md)
 - [UC-GOAL-CHOICE-008 — View the goal of an item shared by another user](purchase-goal-choice/UC-GOAL-CHOICE-008-view-goal-of-shared-item.md)
 - [UC-GOAL-CHOICE-009 — Keep the typed goal when the goal list changes while editing](purchase-goal-choice/UC-GOAL-CHOICE-009-details-page-when-goal-list-changes-while-editing.md)
+- [UC-GOAL-CHOICE-010 — Type goal text right after choosing a goal](purchase-goal-choice/UC-GOAL-CHOICE-010-type-goal-text-right-after-choosing-a-goal.md)
+- [UC-GOAL-CHOICE-011 — Run the purchase goal e2e tests with a stable result](purchase-goal-choice/UC-GOAL-CHOICE-011-run-purchase-goal-e2e-tests-with-stable-result.md)
 
 ## Purchase goal length limit
 
