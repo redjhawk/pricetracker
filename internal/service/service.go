@@ -279,9 +279,6 @@ func (s *Service) Add(ctx context.Context, rawURL, purchaseGoal string) (model.I
 		}
 		return model.Item{}, err
 	}
-	if err := s.undoInsertOfRemovedOwner(ctx, itemListing.OwnerID, id); err != nil {
-		return model.Item{}, err
-	}
 	item, err := s.store.Get(ctx, id)
 	if err != nil {
 		return model.Item{}, err
@@ -289,22 +286,6 @@ func (s *Service) Add(ctx context.Context, rawURL, purchaseGoal string) (model.I
 	s.workers.Add(1)
 	go func() { defer s.workers.Done(); s.collect(s.workerContext, id, true) }()
 	return s.withPending(item, s.now().UTC()), nil
-}
-
-// undoInsertOfRemovedOwner deletes an item just inserted for a user that was removed meanwhile
-// (issue #277) and answers as for a logged-out person.
-func (s *Service) undoInsertOfRemovedOwner(ctx context.Context, owner int64, id string) error {
-	if owner == 0 {
-		return nil
-	}
-	exists, err := s.store.UserExists(ctx, owner)
-	if err != nil || exists {
-		return err
-	}
-	if _, err := s.store.Delete(ctx, owner, id); err != nil {
-		return err
-	}
-	return authRequiredError()
 }
 
 func (s *Service) Remove(ctx context.Context, id string) (bool, error) {

@@ -252,41 +252,23 @@ func (s *Service) ResetAdminPassword(ctx context.Context) (string, bool, error) 
 	return password, created, err
 }
 
-// validatePasswordLength checks the 12 to 256 character rule of every chosen password.
-func validatePasswordLength(password string) *Error {
-	length := utf8.RuneCountInString(password)
-	if length < 12 {
-		return &Error{Status: 400, Code: "PASSWORD_TOO_SHORT", Message: "The password must have at least 12 characters."}
-	}
-	if length > 256 {
-		return &Error{Status: 400, Code: "PASSWORD_TOO_LONG", Message: "The password must have at most 256 characters."}
-	}
-	return nil
-}
-
-func invalidUsernameError() *Error {
-	return &Error{Status: 400, Code: "INVALID_USERNAME", Message: "Use 3 to 32 letters, digits, dots, dashes or underscores."}
-}
-
-// CreateUser validates and adds a regular user with a chosen, non-temporary password; the first one
-// starts protected mode. Since issue #277 no HTTP route calls it (the administrator adds users with
-// AddUser); it remains for tests and tooling.
+// CreateUser validates and adds a regular user; the first one starts protected mode.
 func (s *Service) CreateUser(ctx context.Context, username, password string) (store.User, error) {
 	if !usernamePattern.MatchString(username) {
-		return store.User{}, invalidUsernameError()
+		return store.User{}, &Error{Status: 400, Code: "INVALID_USERNAME", Message: "Use 3 to 32 letters, digits, dots, dashes or underscores."}
 	}
-	if err := validatePasswordLength(password); err != nil {
-		return store.User{}, err
+	length := utf8.RuneCountInString(password)
+	if length < 12 {
+		return store.User{}, &Error{Status: 400, Code: "PASSWORD_TOO_SHORT", Message: "The password must have at least 12 characters."}
+	}
+	if length > 256 {
+		return store.User{}, &Error{Status: 400, Code: "PASSWORD_TOO_LONG", Message: "The password must have at most 256 characters."}
 	}
 	hash, err := HashPassword(ctx, password)
 	if err != nil {
 		return store.User{}, err
 	}
-	return s.createdUser(s.store.CreateUser(ctx, username, hash, s.now()))
-}
-
-// createdUser maps the duplicate-name error of a user creation.
-func (s *Service) createdUser(user store.User, err error) (store.User, error) {
+	user, err := s.store.CreateUser(ctx, username, hash, s.now())
 	if errors.Is(err, store.ErrUsernameTaken) {
 		return store.User{}, &Error{Status: 409, Code: "USERNAME_TAKEN", Message: "This username is already used."}
 	}
@@ -308,8 +290,11 @@ func (s *Service) ProtectedMode(ctx context.Context) (bool, error) {
 func (s *Service) Login(ctx context.Context, client, username, password string) (string, store.User, error) {
 	key := loginKey{client: client, username: strings.ToLower(username)}
 	now := s.now()
-	if err := s.lockedError(key, now); err != nil {
-		return "", store.User{}, err
+	s.mu.Lock()
+	locked := now.Before(s.loginFailures[key].lockedUntil)
+	s.mu.Unlock()
+	if locked {
+		return "", store.User{}, &Error{Status: 429, Code: "LOGIN_LOCKED", Message: "Too many failed attempts. Wait one minute and try again."}
 	}
 	user, err := s.store.UserByUsername(ctx, username)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -329,7 +314,9 @@ func (s *Service) Login(ctx context.Context, client, username, password string) 
 		s.recordLoginFailure(key, s.now())
 		return "", store.User{}, &Error{Status: 401, Code: "INVALID_CREDENTIALS", Message: "Incorrect username or password."}
 	}
-	s.clearFailures(key)
+	s.mu.Lock()
+	delete(s.loginFailures, key)
+	s.mu.Unlock()
 	token, err := randomText(32)
 	if err != nil {
 		return "", store.User{}, err
@@ -358,24 +345,6 @@ func (s *Service) storeUpgradedHash(ctx context.Context, user store.User, upgrad
 	if _, err := s.store.UpgradePasswordHash(ctx, user.ID, user.PasswordHash, upgraded); err != nil {
 		log.Printf("upgrade password hash of user %d: %v", user.ID, err)
 	}
-}
-
-// lockedError refuses a locked pair without a password check; nil when the pair is not locked.
-func (s *Service) lockedError(key loginKey, now time.Time) error {
-	s.mu.Lock()
-	locked := now.Before(s.loginFailures[key].lockedUntil)
-	s.mu.Unlock()
-	if locked {
-		return &Error{Status: 429, Code: "LOGIN_LOCKED", Message: "Too many failed attempts. Wait one minute and try again."}
-	}
-	return nil
-}
-
-// clearFailures restarts the pair's count of failures after a correct password.
-func (s *Service) clearFailures(key loginKey) {
-	s.mu.Lock()
-	delete(s.loginFailures, key)
-	s.mu.Unlock()
 }
 
 func (s *Service) recordLoginFailure(key loginKey, now time.Time) {

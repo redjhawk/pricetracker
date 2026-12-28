@@ -387,9 +387,11 @@ func TestAccountAdmin_TC020_ReusedUsernameIsANewAccount(t *testing.T) {
 		}
 	})
 	t.Run("empty settings", func(t *testing.T) {
-		body := accountSettings(t, server, token)
-		if !strings.Contains(body, `"claudeToken":{"saved":false,`) || !strings.Contains(body, `"session":{"saved":false,`) {
-			t.Fatalf("Bob's settings %s, want no Claude token and no LeBoncoin session", body)
+		session := accountSettings(t, server, token)
+		claude := request(t, server.Server, http.MethodGet, claudeTokenPath, "", token)
+		expectStatus(t, claude, http.StatusOK, "Claude token")
+		if !strings.Contains(session, `"session":{"saved":false,`) || !strings.Contains(claude.Body.String(), `"claudeToken":{"saved":false,`) {
+			t.Fatalf("Bob's settings %s and %s, want no Claude token and no LeBoncoin session", session, claude.Body.String())
 		}
 	})
 }
