@@ -1215,6 +1215,72 @@ test("TC-013 administrator header and Add user modal unchanged below desktop", a
   }
 });
 
+// Issue #277 (FR-ACCOUNT-023): account management on a phone.
+async function expectUsableInViewport(locator: Locator, what: string) {
+  await expect(locator, what).toBeVisible();
+  await locator.scrollIntoViewIfNeeded();
+  await expect(locator, what).toBeInViewport();
+  const box = (await locator.boundingBox())!;
+  const width = await locator.page().evaluate(() => document.documentElement.clientWidth);
+  expect(box.x, `${what} left`).toBeGreaterThanOrEqual(-EDGE);
+  expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(width + EDGE);
+}
+
+for (const width of [360, 320]) {
+  test(`TC-043 (#277) account management at ${width}px`, async ({ page, context }) => {
+    const temporary = "Synthetic-Temp-0123456789";
+    await page.setViewportSize({ width, height: 740 });
+    await mockApi(context, { session: adminSession, users: [{ username: longUsername, lastLoginAt: timestamp, mustChangePassword: true }] });
+    await context.route("**/api/v1/admin/users/*/reset-password", (route) =>
+      route.fulfill({ json: { user: { username: longUsername, lastLoginAt: timestamp, mustChangePassword: true }, temporaryPassword: temporary } }));
+    await page.goto("/");
+    const row = page.getByRole("table", { name: "Users" }).locator("tbody tr");
+    await expect(row.getByText(longUsername)).toBeVisible();
+    await expectUsableInViewport(row.locator('td[data-label="Temporary password"]'), "Temporary password value");
+    await expect(row.locator('td[data-label="Temporary password"]')).toContainText("Yes");
+    for (const name of ["Reset password", "End sessions", "Remove"]) {
+      await expectUsableInViewport(row.getByRole("button", { name, exact: true }), `${name} row action`);
+    }
+    await expectNoHorizontalScroll(page);
+
+    await row.getByRole("button", { name: "Reset password", exact: true }).click();
+    const confirmation = page.getByRole("dialog", { name: "Reset password" });
+    for (const name of ["Cancel", "Reset password"]) await expectUsableInViewport(confirmation.getByRole("button", { name, exact: true }), `confirmation ${name}`);
+    await expectNoHorizontalScroll(page);
+    await confirmation.getByRole("button", { name: "Reset password", exact: true }).click();
+    const shown = page.getByRole("dialog", { name: "Password reset" });
+    await expectUsableInViewport(shown.getByText(temporary), "temporary password");
+    await expectUsableInViewport(shown.getByRole("button", { name: "Done", exact: true }), "Done");
+    await expectNoHorizontalScroll(page);
+    await shown.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(shown).toBeHidden();
+
+    await row.getByRole("button", { name: "Remove", exact: true }).click();
+    const remove = page.getByRole("dialog", { name: "Remove user" });
+    for (const name of ["Cancel", "Remove"]) await expectUsableInViewport(remove.getByRole("button", { name, exact: true }), `removal ${name}`);
+    await expectNoHorizontalScroll(page);
+    await remove.getByRole("button", { name: "Cancel", exact: true }).click();
+
+    await openMenuEntry(page, "Change password");
+    const dialog = page.getByRole("dialog", { name: "Change password" });
+    for (const label of ["Current password", "New password", "Confirm new password"]) await expectUsableInViewport(dialog.getByLabel(label, { exact: true }), `dialog ${label}`);
+    for (const name of ["Cancel", "Change password"]) await expectUsableInViewport(dialog.getByRole("button", { name, exact: true }), `dialog ${name}`);
+    await expectNoHorizontalScroll(page);
+  });
+
+  test(`TC-043 (#277) Choose your password screen at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await mockApi(context, { session: { mode: "protected", user: { username: longUsername, role: "user", mustChangePassword: true }, version: "v1" } });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Choose your password" })).toBeVisible();
+    for (const label of ["Current password", "New password", "Confirm new password"]) await expectUsableInViewport(page.getByLabel(label, { exact: true }), label);
+    for (const name of ["Change password", "Log out"]) {
+      await expectUsableInViewport(page.getByRole("button", { name, exact: true }), name);
+    }
+    await expectNoHorizontalScroll(page);
+  });
+}
+
 test("TC-013 Information modal with a long username at 400px", async ({ page, context }) => {
   await mockApi(context, { session: { mode: "protected", user: { username: longUsername, role: "user" }, version: "v1" }, items: allItems });
   await page.setViewportSize({ width: 400, height: 800 });

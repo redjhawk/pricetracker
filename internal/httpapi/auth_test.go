@@ -69,13 +69,12 @@ func TestAccessMatrixOpenAndProtectedModes(t *testing.T) {
 	admin := login(t, server, "admin", adminPassword)
 	expect(http.MethodGet, "/api/v1/items", "", admin, http.StatusForbidden, "FORBIDDEN")
 	expect(http.MethodGet, "/api/v1/settings/claude-token", "", admin, http.StatusForbidden, "FORBIDDEN")
-	expect(http.MethodPost, "/api/v1/admin/users", `{"username":"al","password":"long enough pw"}`, admin, http.StatusBadRequest, "INVALID_USERNAME")
-	expect(http.MethodPost, "/api/v1/admin/users", `{"username":"alice","password":"short"}`, admin, http.StatusBadRequest, "PASSWORD_TOO_SHORT")
-	created := expect(http.MethodPost, "/api/v1/admin/users", `{"username":"alice","password":"long enough pw"}`, admin, http.StatusCreated, "")
-	if strings.TrimSpace(created.Body.String()) != `{"user":{"username":"alice","lastLoginAt":null}}` {
-		t.Fatalf("created %s", created.Body.String())
+	expect(http.MethodPost, "/api/v1/admin/users", `{"username":"al"}`, admin, http.StatusBadRequest, "INVALID_USERNAME")
+	// Issue #277: the API generates a temporary password; a user with a chosen one is seeded through the service.
+	if _, err := server.service.CreateUser(context.Background(), "alice", "long enough pw"); err != nil {
+		t.Fatal(err)
 	}
-	expect(http.MethodPost, "/api/v1/admin/users", `{"username":"ALICE","password":"long enough pw"}`, admin, http.StatusConflict, "USERNAME_TAKEN")
+	expect(http.MethodPost, "/api/v1/admin/users", `{"username":"ALICE"}`, admin, http.StatusConflict, "USERNAME_TAKEN")
 	// Protected mode from the first user on.
 	expect(http.MethodGet, "/api/v1/items", "", "", http.StatusUnauthorized, "AUTH_REQUIRED")
 	expect(http.MethodGet, "/api/v1/items", "", "not-a-session", http.StatusUnauthorized, "AUTH_REQUIRED")
@@ -83,7 +82,7 @@ func TestAccessMatrixOpenAndProtectedModes(t *testing.T) {
 	expect(http.MethodGet, "/api/v1/items", "", user, http.StatusOK, "")
 	expect(http.MethodGet, "/api/v1/admin/users", "", user, http.StatusForbidden, "FORBIDDEN")
 	session = expect(http.MethodGet, "/api/v1/auth/session", "", user, http.StatusOK, "")
-	if strings.TrimSpace(session.Body.String()) != `{"mode":"protected","user":{"username":"alice","role":"user"},"version":"`+version.Current()+`"}` {
+	if strings.TrimSpace(session.Body.String()) != `{"mode":"protected","user":{"username":"alice","role":"user","mustChangePassword":false},"version":"`+version.Current()+`"}` {
 		t.Fatalf("user session %s", session.Body.String())
 	}
 	var list struct {

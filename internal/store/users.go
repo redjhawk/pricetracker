@@ -18,6 +18,8 @@ type User struct {
 	Role         string
 	PasswordHash string
 	LastLoginAt  *time.Time
+	// TemporaryPassword is true while the account must choose its own password (issue #277).
+	TemporaryPassword bool
 }
 
 func (s *Store) createUserSchema(ctx context.Context) error {

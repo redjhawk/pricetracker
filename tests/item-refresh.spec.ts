@@ -223,9 +223,10 @@ async function mockProtectedApi(context: BrowserContext, options: { user?: Sessi
     }
     if (key === "GET /api/v1/admin/users") return route.fulfill({ json: { users: state.users } });
     if (key === "POST /api/v1/admin/users") {
-      const user = { username: String(request.postDataJSON().username), lastLoginAt: null };
+      // Issue #277: the server generates a temporary password.
+      const user = { username: String(request.postDataJSON().username), lastLoginAt: null, mustChangePassword: true };
       state.users.push(user);
-      return route.fulfill({ status: 201, json: { user } });
+      return route.fulfill({ status: 201, json: { user, temporaryPassword: "Synthetic-Temporary-0123" } });
     }
     if (key === "GET /api/v1/items") return route.fulfill({ json: { items: state.items } });
     if (key === "POST /api/v1/items") {
@@ -327,9 +328,11 @@ test("TC-014 (#267) the interface sends requests that pass the same-origin and J
   await page.getByRole("button", { name: "Add user" }).click();
   const userDialog = page.getByRole("dialog", { name: "Add user" });
   await userDialog.getByRole("textbox", { name: "Username" }).fill("bob");
-  await userDialog.locator("#add-user-password").fill("synthetic-password-456");
   await userDialog.getByRole("button", { name: "Add user" }).click();
-  await expect(page.getByText("bob can now log in.")).toBeVisible();
+  const addedDialog = page.getByRole("dialog", { name: "User added" });
+  await expect(addedDialog).toContainText("Synthetic-Temporary-0123");
+  await addedDialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(addedDialog).toBeHidden();
 
   expect(api.recorded.filter((entry) => entry.method !== "GET").map(label)).toEqual([
     "POST /api/v1/auth/login",

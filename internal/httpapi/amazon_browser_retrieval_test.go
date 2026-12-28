@@ -219,12 +219,12 @@ func TestAmazonBrowserRetrieval_TC009_EveryAmazonCheckRecordsThePrice(t *testing
 		if err != nil {
 			t.Fatal(err)
 		}
-		admin := login(t, server, "admin", adminPassword)
+		login(t, server, "admin", adminPassword)
 		owners := map[string]string{"alice": "B0BRETALI1", "bob": "B0BRETBOB1"}
 		tokens := map[string]string{}
 		for name, id := range owners {
-			if recorder := request(t, server, http.MethodPost, "/api/v1/admin/users", `{"username":"`+name+`","password":"long enough pw"}`, admin); recorder.Code != http.StatusCreated {
-				t.Fatalf("create %s: %s", name, recorder.Body.String())
+			if _, err := items.CreateUser(ctx, name, "long enough pw"); err != nil {
+				t.Fatalf("create %s: %v", name, err)
 			}
 			user, err := database.UserByUsername(ctx, name)
 			if err != nil {
