@@ -1,0 +1,7 @@
+[
+  {"id": "R1-01", "blocking": true, "fix": "code", "reason": "Confirmed in internal/store/permissions.go: secureDataDirectory chmods the directory (line 55) and createDatabaseFile creates the file (line 62) before the database-file chmods can fail, so a refused start leaves changes, violating FR-DATA-PERM-008 ('left as they were').", "followup": "none"},
+  {"id": "R1-02", "blocking": true, "fix": "tests", "reason": "TestAdminPasswordRefuses_TC011 only covers the no-admin variant; the main TC-011 case (existing admin whose password must survive a refused command) is never set up, so the test does not prove its case.", "followup": "none"},
+  {"id": "R1-03", "blocking": false, "reason": "Readability only; the boolean flag works correctly. Likely reshaped anyway by the R1-01 fix.", "followup": "note", "todo": "Split `secureDatabaseFiles(dir, create bool)` in `internal/store/permissions.go:60`: call `createDatabaseFile` from `Open` and keep `secureDatabaseFiles(dir)` for the chmod loop."},
+  {"id": "R1-04", "blocking": false, "reason": "Naming nit; behaviour is correct.", "followup": "note", "todo": "Name the `0o750` parent directory mode in `internal/store/permissions.go:41` (e.g. `parentDirectoryMode`)."},
+  {"id": "R1-05", "blocking": false, "reason": "Naming nit on an internal error type; message is already clear.", "followup": "note", "todo": "Rename `permissionError.Mode` to `Current` in `internal/store/permissions.go:21`."}
+]

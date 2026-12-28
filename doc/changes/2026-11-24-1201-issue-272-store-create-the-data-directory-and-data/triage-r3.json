@@ -1,0 +1,5 @@
+[
+  {"id": "R3-01", "blocking": true, "fix": "code", "reason": "Confirmed at permissions.go:56-63: an own-owned directory not at 0700 returns nil without checking database files, so secureDataDirectory chmods the directory before secureDatabaseFiles refuses a foreign-owned file, breaking FR-DATA-PERM-008 (data left as it was). Fix: still check the files and skip only those that cannot be inspected (EACCES), and update technical.md.", "followup": "none"},
+  {"id": "R3-02", "blocking": false, "reason": "checkModes repeats the stat/owner sequence of checkMode; duplication only, no behavioural consequence, and the R3-01 fix will rework this code anyway.", "followup": "note", "todo": "Share one inspection helper between the directory and file checks in `internal/store/permissions.go` (`checkModes` lines 45-63 and `checkMode` line 74)."},
+  {"id": "R3-03", "blocking": false, "reason": "The comment mismatch describes the same behaviour as R3-01; fixing R3-01 makes the doc comment ('before anything is created or changed') true again and the misleading comment goes away.", "followup": "none"}
+]

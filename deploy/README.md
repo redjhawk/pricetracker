@@ -30,7 +30,11 @@ Installing the release on the server is outside this repository: the server chec
 
 ## Server setup
 
-The service user must be able to write the data directory (`PRICEFOLLOWER_DATA_DIR`). It holds the SQLite database and the browser profile used for Amazon checks, `amazon-browser/`.
+The service user **must own** the data directory (`PRICEFOLLOWER_DATA_DIR`) and the database files in it, and be able to write them. The directory holds the SQLite database and the browser profile used for Amazon checks, `amazon-browser/`.
+
+The database holds password hashes, the Claude token and the LeBoncoin session, so the application creates the data directory with mode `0700` and the database files `pricefollower.sqlite`, `pricefollower.sqlite-wal` and `pricefollower.sqlite-shm` with mode `0600`. At each start-up it also sets these modes on an existing data directory and database, so other accounts, including the service user's group, cannot read them. Other files in the data directory keep their modes.
+
+When a mode cannot be set (for example the data directory belongs to another account), the server, development mode and `admin-password` refuse to start, leaving the data directory and database files as they were, with an error naming the path and its current mode, such as `cannot set mode 0700 on /var/lib/pricefollower (current mode 0770): operation not permitted`. Give the path to the service user (`chown`), or set the mode as its owner (`chmod 0700` for the directory, `chmod 0600` for a database file), and start again.
 
 Login limits count failed attempts per client address, which the server takes from the `CF-Connecting-IP` header when present, and the session cookie is marked `Secure` when the request carries `X-Forwarded-Proto: https` (set by Cloudflare), so the server must only be reachable through Cloudflare. State-changing API requests are refused unless their `Origin` header matches the `Host` header, so the reverse proxy must forward the browser's `Host` unchanged (Cloudflare does; a tunnel must not rewrite it, for example with `httpHostHeader`).
 

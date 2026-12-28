@@ -1,0 +1,26 @@
+[
+  {
+    "file": "internal/store/permissions.go",
+    "line": 62,
+    "category": "bug",
+    "body": "FR-DATA-PERM-008: when a mode cannot be set, 'The data directory and database files are left as they were.' The round-3 fix for R2-01 makes checkModes return nil, without checking any database file, whenever the data directory belongs to the process and is not 0700. That covers more than the case R2-01 was about (a directory the process cannot enter). Example: a data directory owned by the service user at 0750 (the normal upgrade case, FR-DATA-PERM-004) holding a pricefollower.sqlite owned by another account at 0644. checkModes now passes, secureDataDirectory (store.go:29) chmods the directory to 0700, and only then does secureDatabaseFiles refuse on the file. The start fails, but the directory mode has already changed, which breaks FR-DATA-PERM-008. Up to 1fd89cb, checkModes caught this before changing anything, so this is a regression. TC-009 does not catch it because its data directory is already 0700 (permissions_test.go:213). Suggested fix: keep checking the database files when the directory is owned by the process and not 0700, and skip a file only when it cannot be inspected (os.Stat fails with EACCES because the directory cannot be entered), or skip the files only when the directory lacks the owner execute bit. Update the checkModes paragraph of technical.md the same way.",
+    "axis": "spec",
+    "id": "R3-01"
+  },
+  {
+    "file": "internal/store/permissions.go",
+    "line": 45,
+    "category": "simplify",
+    "body": "Duplicated code: checkModes now repeats the stat / not-exist / error-wrap / owner-check / permissionError sequence that checkMode (line 74) already has, only adding an IsDir guard and an early return for an own-owned directory. Suggested fix: give checkMode a small option or split out a helper (for example `foreignMode(path, want) (*permissionError, os.FileInfo, error)`) so the directory and file paths share one inspection, and checkModes only decides whether to continue to the files.",
+    "axis": "standards",
+    "id": "R3-02"
+  },
+  {
+    "file": "internal/store/permissions.go",
+    "line": 60,
+    "category": "readability",
+    "body": "The comment says secureDatabaseFiles 'checks' the files afterwards, but it only calls setMode, which chmods and fails with a permissionError after secureDataDirectory has already changed the directory. A foreign-owned database file under an own-owned, wrongly moded directory is therefore refused after a mutation, against the checkModes doc comment ('before anything is created or changed'). Reword the comment to say this, or update the checkModes doc comment to name this exception.",
+    "axis": "standards",
+    "id": "R3-03"
+  }
+]

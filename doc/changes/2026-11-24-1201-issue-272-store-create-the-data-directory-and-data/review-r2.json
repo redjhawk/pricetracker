@@ -1,0 +1,26 @@
+[
+  {
+    "file": "internal/store/permissions.go",
+    "line": 64,
+    "category": "bug",
+    "body": "Regression from the R1-01 fix. FR-DATA-PERM-003/-004 (deploy/README.md: 'At each start-up it also sets these modes on an existing data directory and database') require an existing data directory with a wrong mode to be tightened to 0700. checkModes now runs before secureDataDirectory and calls os.Stat on <dir>/pricefollower.sqlite, -wal and -shm. When the data directory belongs to the service user but has no search (x) bit for it, e.g. mode 0600 or 0644 after a `chmod -R 644`, those Stat calls fail with EACCES. checkMode returns `inspect mode of <dir>/pricefollower.sqlite: permission denied`, so the start is refused. Before this change, secureDataDirectory fixed such a directory to 0700 and the start succeeded. The refusal is also not the FR-DATA-PERM-010 error: it names the file path instead of the directory and does not give the directory's current mode. The same early Stat turns the TS-DATA-PERM 'data directory <path> is not a directory' error into an ENOTDIR 'inspect mode' error when the data path is a regular file. Suggested fix: in checkModes, check the directory first. When it exists and is not a directory, or the process owns it, skip the file checks there, because secureDataDirectory will report or fix the directory and the files can be checked once the directory is 0700. The other option is to treat a Stat error on a database file as 'cannot check yet' instead of a refusal when the process owns the directory. Add a unit test with an own-owned 0600 data directory that holds a database file: Open must succeed and leave the directory at 0700.",
+    "axis": "spec",
+    "id": "R2-01"
+  },
+  {
+    "file": "internal/store/permissions.go",
+    "line": 69,
+    "category": "simplify",
+    "body": "checkMode predicts the failure of chmod by comparing the owner uid with the effective uid, and checkModes repeats the root shortcut. This second rule can drift from what os.Chmod really refuses (capabilities, ACLs, read-only mounts). Smell: duplicated knowledge (checkMode and setMode both decide whether a mode is acceptable). Acceptable for FR-DATA-PERM-008, but document in the comment that it is a prediction, or have both share one 'ownedByAnotherAccount' helper.",
+    "axis": "standards",
+    "id": "R2-02"
+  },
+  {
+    "file": "cmd/pricefollower/main_test.go",
+    "line": 147,
+    "category": "test",
+    "body": "TestAdminPasswordRefusedKeepsExistingAdmin_TC011 depends on the host: it needs /etc/hostname to be a 0644 file of another account and silently skips otherwise (root, containers where it is owned by the runner). A skipped test proves nothing in CI; see factory-testing-rules. Prefer a setup that the test controls, or fail loudly in CI when the precondition is missing.",
+    "axis": "standards",
+    "id": "R2-03"
+  }
+]

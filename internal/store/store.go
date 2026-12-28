@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -23,10 +22,17 @@ type Store struct {
 const timestampLayout = "2006-01-02T15:04:05.000Z"
 
 func Open(cfg config.Config) (*Store, error) {
-	if err := os.MkdirAll(cfg.DataDirectory, 0o750); err != nil {
-		return nil, fmt.Errorf("create data directory: %w", err)
+	// Every check comes before any change: a refused start leaves the paths as they were.
+	if err := checkModes(cfg.DataDirectory); err != nil {
+		return nil, err
 	}
-	db, err := sql.Open("sqlite", filepath.Join(cfg.DataDirectory, "pricefollower.sqlite"))
+	if err := secureDataDirectory(cfg.DataDirectory); err != nil {
+		return nil, err
+	}
+	if err := secureDatabaseFiles(cfg.DataDirectory, true); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", filepath.Join(cfg.DataDirectory, databaseFileName))
 	if err != nil {
 		return nil, fmt.Errorf("open SQLite database: %w", err)
 	}
@@ -39,6 +45,10 @@ func Open(cfg config.Config) (*Store, error) {
 	}
 	if err := db.Ping(); err != nil {
 		return nil, errors.Join(fmt.Errorf("connect to SQLite: %w", err), db.Close())
+	}
+	// WAL is on: the -wal and -shm files SQLite created get the owner-only mode too.
+	if err := secureDatabaseFiles(cfg.DataDirectory, false); err != nil {
+		return nil, errors.Join(err, db.Close())
 	}
 	s := &Store{db: db, config: cfg}
 	if err := s.createSchema(context.Background()); err != nil {

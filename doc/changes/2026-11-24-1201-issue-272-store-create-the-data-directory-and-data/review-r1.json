@@ -1,0 +1,42 @@
+[
+  {
+    "file": "internal/store/permissions.go",
+    "line": 60,
+    "category": "bug",
+    "body": "FR-DATA-PERM-008: when a mode cannot be set, \"The data directory and database files are left as they were.\" `Open` changes the paths one at a time and stops at the first failure, so earlier changes stay in place. Two cases: (1) a data directory at 0750 owned by the service user, with `pricefollower.sqlite` (or its `-wal`/`-shm`) owned by another account at 0644. `secureDataDirectory` chmods the directory to 0700, then `secureDatabaseFiles` fails, and the start is refused with the directory already changed. (2) The directory is fine, `pricefollower.sqlite` is missing and a foreign `-wal`/`-shm` exists. `createDatabaseFile` creates a new empty `pricefollower.sqlite`, then the chmod of the companion file fails, and a database file now exists that did not before. Suggested fix: check every path first (stat the directory and each existing database file, and confirm each wrong-mode path is owned by the effective uid, or otherwise pre-validate), and only then create or chmod. Alternatively, run the database-file checks before chmodding the directory and before `createDatabaseFile`. No test covers a refused start that follows a successful change.",
+    "axis": "spec",
+    "id": "R1-01"
+  },
+  {
+    "file": "cmd/pricefollower/main_test.go",
+    "line": 127,
+    "category": "test",
+    "body": "TC-011: \"Given the TC-008 situation with the `admin` account having a known password hash ... afterwards the `admin` hash is unchanged (login with the earlier password still works).\" Corner case: \"Variant with no `admin` account: still none afterwards.\" `TestAdminPasswordRefuses_TC011` only covers the variant with no account (it uses `/usr` and checks that no `pricefollower.sqlite` appears). The main case, an existing `admin` whose password must survive the refused command, is never set up. A version of `admin-password` that reset the password before failing would not be caught when a database exists. The test also asserts `0755` instead of the `0770` given in TC-008/TC-011, so a `0770` group-writable directory owned by another account, the case in the FR-DATA-PERM-008 example, is never exercised. Suggested fix: add a case with an existing database and `admin` account whose mode cannot be set (for example the TC-009 symlink to a foreign file in a 0700 temp directory). Check the non-zero exit and that a login with the earlier password still works.",
+    "axis": "spec",
+    "id": "R1-02"
+  },
+  {
+    "file": "internal/store/permissions.go",
+    "line": 60,
+    "category": "readability",
+    "body": "Boolean flag parameter `create` makes call sites (`secureDatabaseFiles(dir, true)` / `(dir, false)`) opaque and the function does two jobs. Suggest calling `createDatabaseFile` directly from `Open` and keeping `secureDatabaseFiles(dir)` for the chmod loop.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "internal/store/permissions.go",
+    "line": 41,
+    "category": "nit",
+    "body": "Magic mode `0o750` for the parent directories (was inline before too) sits beside the named constants. Name it (e.g. `parentDirectoryMode`) so the intent of leaving parents less strict is explicit.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/store/permissions.go",
+    "line": 21,
+    "category": "nit",
+    "body": "`permissionError.Mode` is ambiguous next to `Want`; rename to `Current` so it matches the message text 'current mode'.",
+    "axis": "standards",
+    "id": "R1-05"
+  }
+]
