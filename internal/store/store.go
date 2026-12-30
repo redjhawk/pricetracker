@@ -145,9 +145,13 @@ func (s *Store) migrateSettingsOwner(ctx context.Context) error {
 // ensureSettings creates the owner's empty settings rows if they do not exist yet. Rows are created
 // only for the open-mode owner 0 or an existing user, so late work of a removed user stores nothing.
 func (s *Store) ensureSettings(ctx context.Context, ownerID int64) error {
-	for _, table := range []string{"leboncoin_session", "claude_token"} {
-		if _, err := s.db.ExecContext(ctx, "INSERT OR IGNORE INTO "+table+` (owner_id, revision)
-SELECT ?, 0 WHERE ? = 0 OR EXISTS (SELECT 1 FROM users WHERE id = ?)`, ownerID, ownerID, ownerID); err != nil {
+	for _, statement := range []string{
+		`INSERT OR IGNORE INTO leboncoin_session (owner_id, revision)
+SELECT ?, 0 WHERE ? = 0 OR EXISTS (SELECT 1 FROM users WHERE id = ?)`,
+		`INSERT OR IGNORE INTO claude_token (owner_id, revision)
+SELECT ?, 0 WHERE ? = 0 OR EXISTS (SELECT 1 FROM users WHERE id = ?)`,
+	} {
+		if _, err := s.db.ExecContext(ctx, statement, ownerID, ownerID, ownerID); err != nil {
 			return err
 		}
 	}
