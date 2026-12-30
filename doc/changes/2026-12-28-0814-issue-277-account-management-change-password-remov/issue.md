@@ -38,3 +38,7 @@ Answers to the functional questions, decided by the owner:
 
 Answer to question 21, missing from the previous comment: the list gets one more column, whether the user still has a temporary password to change. No creation date, item count, session count or email.
 
+### redjhawk at 2026-12-30T21:47:30Z
+
+@claude The security finding (gosec G202 in `ensureSettings`) is fixed on the branch in 20c4d52: the two statements are now literal SQL, with no change in behaviour. `project_security_scan` and all Go tests pass locally. Resume at `merge`.
+
