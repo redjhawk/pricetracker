@@ -41,8 +41,8 @@ func TestPurchaseGoalsEndpoint_TC002_ProtectedMode(t *testing.T) {
 	}
 	admin := login(t, server, "admin", adminPassword)
 	for _, name := range []string{"alice", "bob", "carol"} {
-		if recorder := request(t, server, http.MethodPost, "/api/v1/admin/users", `{"username":"`+name+`","password":"long enough pw"}`, admin); recorder.Code != http.StatusCreated {
-			t.Fatalf("create %s: %s", name, recorder.Body.String())
+		if _, err := server.service.CreateUser(ctx, name, "long enough pw"); err != nil {
+			t.Fatalf("create %s: %v", name, err)
 		}
 	}
 	owners := map[string]int64{}

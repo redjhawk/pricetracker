@@ -630,6 +630,25 @@ input {
   overflow-wrap: anywhere;
 }
 
+/* Issue #277: the account actions of a user wrap on narrow screens; a temporary password wraps
+   inside its snippet instead of scrolling out of a phone-wide dialog. */
+.account-actions {
+  flex-wrap: wrap;
+}
+
+.temporary-password-list {
+  margin-block-end: var(--cds-spacing-05);
+}
+
+.temporary-password.cds--snippet {
+  max-inline-size: 100%;
+}
+
+.temporary-password .cds--snippet-container pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Responsive layout (issue #140): long content wraps instead of widening the page. */
 .page-heading > div,
 .summary-tile {

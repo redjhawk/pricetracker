@@ -1,6 +1,6 @@
 # API Contract — Approved
 
-**Status:** Initial contract approved 2026-09-24; Amazon second-hand offer, bulk refresh, LeBoncoin, and single-item refresh approved 2026-09-26; full item price history approved 2026-10-01; consecutive item price periods approved 2026-10-02; LeBoncoin session settings approved 2026-10-03; Claude token settings and AI reviews defined 2026-10-04 (agent-defined per AGENTS.md); LeBoncoin purchase goal defined 2026-10-04 (agent-defined); users and login phase 1 defined 2026-10-04 (agent-defined); Amazon searches defined 2026-10-07 (agent-defined, issue #56); session `version` field defined 2026-11-10 (agent-defined, issue #115); Amazon human-like checks behaviour defined 2026-11-20 (agent-defined, issue #168, no shape change); Amazon success response not opened as a page defined 2026-11-22 (agent-defined, issue #186, no shape change); Amazon unavailable listing on the browser's error page defined 2026-11-23 (agent-defined, issue #187, no shape change); masked Settings secrets defined 2026-11-23 (agent-defined, issue #265: settings objects return `saved`/`hint` instead of `value`, `PUT /api/v1/settings` gains explicit removal and treats an empty value as unchanged, `PUT /api/v1/settings/leboncoin-session` removed); Amazon thumbnail URLs restricted to Amazon image hosts over HTTPS defined 2026-11-24 (agent-defined, issue #275, no shape change); Amazon item AI review and purchase goal defined 2026-11-25 (agent-defined, issue #305: Amazon `aiReview` object with `unavailableReason`, manual Amazon reviews, Amazon goals); same-origin and JSON content-type checks on state-changing requests defined 2026-11-28 (agent-defined, issue #267: new `403 ORIGIN_NOT_ALLOWED` and `415 UNSUPPORTED_MEDIA_TYPE`, see "Conventions").
+**Status:** Initial contract approved 2026-09-24; Amazon second-hand offer, bulk refresh, LeBoncoin, and single-item refresh approved 2026-09-26; full item price history approved 2026-10-01; consecutive item price periods approved 2026-10-02; LeBoncoin session settings approved 2026-10-03; Claude token settings and AI reviews defined 2026-10-04 (agent-defined per AGENTS.md); LeBoncoin purchase goal defined 2026-10-04 (agent-defined); users and login phase 1 defined 2026-10-04 (agent-defined); Amazon searches defined 2026-10-07 (agent-defined, issue #56); session `version` field defined 2026-11-10 (agent-defined, issue #115); Amazon human-like checks behaviour defined 2026-11-20 (agent-defined, issue #168, no shape change); Amazon success response not opened as a page defined 2026-11-22 (agent-defined, issue #186, no shape change); Amazon unavailable listing on the browser's error page defined 2026-11-23 (agent-defined, issue #187, no shape change); masked Settings secrets defined 2026-11-23 (agent-defined, issue #265: settings objects return `saved`/`hint` instead of `value`, `PUT /api/v1/settings` gains explicit removal and treats an empty value as unchanged, `PUT /api/v1/settings/leboncoin-session` removed); Amazon thumbnail URLs restricted to Amazon image hosts over HTTPS defined 2026-11-24 (agent-defined, issue #275, no shape change); Amazon item AI review and purchase goal defined 2026-11-25 (agent-defined, issue #305: Amazon `aiReview` object with `unavailableReason`, manual Amazon reviews, Amazon goals); same-origin and JSON content-type checks on state-changing requests defined 2026-11-28 (agent-defined, issue #267: new `403 ORIGIN_NOT_ALLOWED` and `415 UNSUPPORTED_MEDIA_TYPE`, see "Conventions"); account management defined 2026-12-28 (agent-defined, issue #277: change own password, temporary passwords, reset, end sessions and removal of users, see "Account management").
 
 ## Conventions
 
@@ -694,7 +694,7 @@ Agent-defined from [the technical specification](doc/specifications/multi-user-l
 
 ### Get the session state
 
-`GET /api/v1/auth/session` → `200 { "mode": "protected", "user": { "username": "alice", "role": "user" } }`. `mode` is `open` or `protected`; `user` is `null` without a valid session; `role` is `admin` or `user`.
+`GET /api/v1/auth/session` → `200 { "mode": "protected", "user": { "username": "alice", "role": "user", "mustChangePassword": false } }`. `mode` is `open` or `protected`; `user` is `null` without a valid session; `role` is `admin` or `user`; `mustChangePassword` since issue #277 (see "Account management").
 
 Since 2026-11-10 (issue #115, [technical spec](doc/specifications/app-information/technical.md)) the response also carries `version` (string, always present, never null): the release tag `vYYYYMMDDHHMMSS` embedded at build time, `<latest tag>-dev` for development builds, or `dev` when no tag is available. Example: `{ "mode": "open", "user": null, "version": "v20261109200945" }`. Rationale: additive, backward-compatible field on an endpoint every shell already loads in all modes, so no new endpoint is needed.
 
@@ -702,7 +702,7 @@ Since 2026-11-10 (issue #115, [technical spec](doc/specifications/app-informatio
 
 `POST /api/v1/auth/login` with `{ "username": "alice", "password": "..." }`; username matched case-insensitively.
 
-- `200 { "user": { "username": "alice", "role": "user" } }`, sets the cookie and records the last login time.
+- `200 { "user": { "username": "alice", "role": "user", "mustChangePassword": false } }`, sets the cookie and records the last login time. With a temporary password, `mustChangePassword` is `true` (see "Account management").
 - `400 INVALID_JSON`, `401 INVALID_CREDENTIALS`, `429 LOGIN_LOCKED`, `429 LOGIN_BUSY`. No error sets a cookie.
 
 Since 2026-11-23 (issue #266, [technical spec](doc/specifications/login-attempt-limits/technical.md)); request and success shapes unchanged:
@@ -720,11 +720,11 @@ Since 2026-12-24 (issue #269, [technical spec](doc/specifications/password-hash-
 
 ### List users (administrator)
 
-`GET /api/v1/admin/users` → `200 { "users": [ { "username": "alice", "lastLoginAt": "2026-10-04T10:00:00Z" } ] }`. Regular users only, ordered by username; `lastLoginAt` is `null` before the first login.
+`GET /api/v1/admin/users` → `200 { "users": [ { "username": "alice", "lastLoginAt": "2026-10-04T10:00:00Z", "mustChangePassword": false } ] }`. Regular users only, ordered by username; `lastLoginAt` is `null` before the first login; `mustChangePassword` since issue #277 (see "Account management").
 
 ### Add a user (administrator)
 
-`POST /api/v1/admin/users` with `{ "username": "alice", "password": "at-least-12-chars" }`.
+Phase 1 request, superseded by issue #277 (see "Account management": no `password` field, the server generates a temporary password). Kept for the record: `POST /api/v1/admin/users` with `{ "username": "alice", "password": "at-least-12-chars" }`.
 
 | Status | Code | When |
 | --- | --- | --- |
@@ -737,7 +737,78 @@ Since 2026-12-24 (issue #269, [technical spec](doc/specifications/password-hash-
 
 ### Administrator account
 
-`admin` is created, or its password reset, only on the device with `pricefollower admin-password`. No endpoint changes passwords in phase 1.
+`admin` is created, or its password reset, only on the device with `pricefollower admin-password`. Since issue #277 the administrator can also change their own password with `POST /api/v1/auth/password` (see "Account management"); no endpoint resets, ends the sessions of or removes `admin`.
+
+## Account management (issue #277, 2026-12-28)
+
+Agent-defined from [the technical specification](doc/specifications/account-management/technical.md) and the [functional specification](doc/specifications/account-management/functional.md). It supersedes "Add a user (administrator)" above (the request has no password; the server generates a temporary one) and extends the session, login and user-list responses. Everything not listed here is unchanged.
+
+### Changed shapes
+
+- User object of `GET /api/v1/auth/session` and `POST /api/v1/auth/login`: `{ "username": "alice", "role": "user", "mustChangePassword": false }`. `mustChangePassword` (boolean, always present, always `false` for `admin`) is `true` while the account still has a temporary password.
+- List users row: `{ "username": "alice", "lastLoginAt": null, "mustChangePassword": true }`. Regular users only, ordered by username, as before. No other field.
+- Temporary password rule: a login session whose account has `mustChangePassword: true` may call only `/api/v1/auth/*`. Every other endpoint (data and `/api/v1/admin/*`) answers `403 PASSWORD_CHANGE_REQUIRED`, in both modes. The state is stored with the account, so it holds after a reload and for every login session of the account.
+- Existing accounts and `admin` have `mustChangePassword: false` after the upgrade. `pricefollower admin-password` is unchanged and never sets it.
+
+### Errors added
+
+| Status | Code | When | Message |
+| --- | --- | --- | --- |
+| 400 | `PASSWORD_UNCHANGED` | The new password equals the typed current password | "The new password must be different from the current password." |
+| 400 | `PASSWORD_MISMATCH` | The two new-password values differ | "The new passwords do not match." |
+| 403 | `CURRENT_PASSWORD_INCORRECT` | The current password is wrong; counted toward the login attempt limits | "The current password is incorrect." |
+| 403 | `PASSWORD_CHANGE_REQUIRED` | The account has a temporary password (see above) | "Choose your own password to continue." |
+| 403 | `ADMIN_ACCOUNT` | An administrator action names `admin` | "The administrator account cannot be changed here." |
+| 404 | `USER_NOT_FOUND` | An administrator action names a user that does not exist (never existed, removed, or not a valid username) | "This user no longer exists." |
+| 409 | `LAST_USER` | Removal of the only regular user | "alice is the last user and cannot be removed. Add another user first." (the stored username) |
+
+`PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `LOGIN_LOCKED`, `LOGIN_BUSY`, `AUTH_REQUIRED`, `INVALID_JSON`, `INVALID_USERNAME` and `USERNAME_TAKEN` keep their codes and messages.
+
+### Change own password
+
+`POST /api/v1/auth/password` with `{ "currentPassword": "old-password-123", "newPassword": "new-password-456", "newPasswordConfirmation": "new-password-456" }` (all three strings, body at most 8192 bytes). Users, the administrator and accounts with a temporary password may call it; open mode without a session has nothing to change.
+
+Order of checks; the first failure answers and nothing else happens:
+
+1. No valid login session: `401 AUTH_REQUIRED`. Invalid body or a non-string field: `400 INVALID_JSON` (not counted); a missing field counts as an empty string (an empty `currentPassword` is a wrong password, counted at step 4).
+2. New-password rules, which run no password check and are not counted toward the limits: fewer than 12 characters `400 PASSWORD_TOO_SHORT`; more than 256 `400 PASSWORD_TOO_LONG` (characters are Unicode code points, as for every password); `newPassword` equal to `currentPassword` `400 PASSWORD_UNCHANGED`; `newPassword` different from `newPasswordConfirmation` `400 PASSWORD_MISMATCH`. In that order.
+3. Lock: the pair of client address and lowercased username is locked: `429 LOGIN_LOCKED`, no password check, not counted.
+4. Password check, one at a time as for logins: more than 4 checks waiting `429 LOGIN_BUSY`, not counted. A wrong current password `403 CURRENT_PASSWORD_INCORRECT`, counted as a failed login of the pair (failed logins and failed changes of a pair add up; 5 consecutive ones lock it for 1 minute). A correct one clears the pair's failures.
+5. Success: `204 No Content`, no body, cookie unchanged. The password is replaced, `mustChangePassword` becomes `false`, and every other login session of the account ends; the calling login session stays valid. If the calling login session ended meanwhile (reset, end sessions, removal), nothing is changed and the answer is `401 AUTH_REQUIRED`.
+
+Example: request above, answer `204`. Wrong current password: `403 { "error": { "code": "CURRENT_PASSWORD_INCORRECT", "message": "The current password is incorrect." } }`.
+
+### Log out everywhere
+
+`POST /api/v1/auth/logout-all`, no body → `204`. Ends every login session of the caller's account, the calling one included, and clears the cookie as `POST /api/v1/auth/logout` does. `401 AUTH_REQUIRED` without a valid login session; `403 FORBIDDEN` for `admin`. Allowed for an account with a temporary password.
+
+### Add a user (administrator), replaces the phase 1 request
+
+`POST /api/v1/admin/users` with `{ "username": "alice" }`. A `password` field, if sent, is ignored.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 201 | — | `{ "user": { "username": "alice", "lastLoginAt": null, "mustChangePassword": true }, "temporaryPassword": "q3JmVx0T1pYb7uNwKe2HzAbC" }`. The server generated `temporaryPassword` (24 characters from `A-Z a-z 0-9 - _`); it is in this response only and stored only as a hash. The first user still switches to protected mode and receives the open-mode items and settings atomically. |
+| 400 | `INVALID_JSON`, `INVALID_USERNAME` | As before |
+| 409 | `USERNAME_TAKEN` | Same username ignoring case, including `admin`; the username of a removed user is free again |
+
+### Reset a user's password (administrator)
+
+`POST /api/v1/admin/users/{username}/reset-password`, no body → `200 { "user": { "username": "alice", "lastLoginAt": null, "mustChangePassword": true }, "temporaryPassword": "..." }`. In one transaction the password is replaced by the generated temporary one, `mustChangePassword` becomes `true` and every login session of the user ends. Not idempotent: each call generates a new password and invalidates the previous one. `{username}` is matched ignoring case. `404 USER_NOT_FOUND`, `403 ADMIN_ACCOUNT`.
+
+### End the sessions of a user (administrator)
+
+`POST /api/v1/admin/users/{username}/end-sessions`, no body → `204`. Ends every login session of the user (also when there is none). Password, `mustChangePassword`, items and settings are unchanged. Idempotent. `404 USER_NOT_FOUND`, `403 ADMIN_ACCOUNT`.
+
+### Remove a user (administrator)
+
+`DELETE /api/v1/admin/users/{username}` → `204`. In one transaction: the user, their login sessions, all their items (with price observations, collection attempts, second-hand offers, purchase goals and AI reviews), Claude token and LeBoncoin session are deleted; nothing is restorable. The user's running renewal is cancelled; their running price checks, AI reviews and renewals save nothing afterwards. The username becomes free; a user added later with it has a new account id and no data. `404 USER_NOT_FOUND`, `403 ADMIN_ACCOUNT`, `409 LAST_USER` (nothing is changed). Of two concurrent removals that would each leave one user, exactly one succeeds.
+
+All four `{username}` routes: other methods answer `405 METHOD_NOT_ALLOWED` with `Allow`; the routes need an administrator login session (`401 AUTH_REQUIRED`, `403 FORBIDDEN` as for `/api/v1/admin/*`). A `{username}` that is not 3 to 32 of `A-Z a-z 0-9 . - _` is `404 USER_NOT_FOUND`.
+
+### Effect on ended login sessions
+
+A login session ended by a password change (the other ones), a reset, end sessions, log out everywhere or a removal is refused from its next request, whatever the endpoint, with the answer of a logged-out person: `401 AUTH_REQUIRED` "Log in to continue." where login is required (protected mode, `/api/v1/admin/*`), and `GET /api/v1/auth/session` answers `user: null`.
 
 ## LeBoncoin old price (2026-10-05)
 

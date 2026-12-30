@@ -4,7 +4,6 @@ import {
   InlineLoading,
   InlineNotification,
   Modal,
-  PasswordInput,
   Table,
   TableBody,
   TableCell,
@@ -17,8 +16,10 @@ import {
   TextInput,
 } from "@carbon/react";
 import { Add } from "@carbon/icons-react";
-import { createUser, listUsers, type UserSummary } from "../api/auth";
-import { ApiError } from "../api/client";
+import { createUser, endUserSessions, listUsers, removeUser, resetUserPassword, type UserSummary } from "../api/auth";
+import { ApiError, failureMessage } from "../api/client";
+import AccountNotice, { type Notice } from "./AccountNotice";
+import TemporaryPasswordModal, { type TemporaryPasswordShown } from "./TemporaryPasswordModal";
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -26,20 +27,30 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "The server could not be reached.";
 }
 
+function isUserNotFound(error: unknown) {
+  return error instanceof ApiError && error.code === "USER_NOT_FOUND";
+}
+
+// The last confirmation stays in state once closed, so the closing dialog keeps its text.
+type Confirmation = { kind: "reset" | "remove"; username: string; open: boolean };
+
 export default function AdminPage() {
   const [users, setUsers] = useState<UserSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
   const [usernameError, setUsernameError] = useState("");
-  const [passwordError, setPasswordError] = useState("");
   const [addError, setAddError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [added, setAdded] = useState("");
+  const [shown, setShown] = useState<TemporaryPasswordShown | null>(null);
+  const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [endingSessionsOf, setEndingSessionsOf] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const busyRef = useRef(false);
   const usernameRef = useRef<HTMLInputElement>(null);
-  const passwordRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -58,62 +69,108 @@ export default function AdminPage() {
 
   // Focus the invalid field once it is rendered with its error and enabled again.
   useEffect(() => {
-    if (submitting) return;
-    if (usernameError) usernameRef.current?.focus();
-    else if (passwordError) passwordRef.current?.focus();
-  }, [submitting, usernameError, passwordError]);
+    if (!submitting && usernameError) usernameRef.current?.focus();
+  }, [submitting, usernameError]);
 
   function closeAdd() {
     if (submitting) return;
     setAddOpen(false);
     setUsername("");
-    setPassword("");
     setUsernameError("");
-    setPasswordError("");
     setAddError("");
   }
 
   async function submitAdd() {
+    if (submitting) return;
     setSubmitting(true);
     setUsernameError("");
-    setPasswordError("");
     setAddError("");
     try {
-      const user = await createUser(username.trim(), password);
+      const result = await createUser(username.trim());
       setSubmitting(false);
       setAddOpen(false);
       setUsername("");
-      setPassword("");
-      setAdded(user.username);
+      setShown({ heading: "User added", username: result.user.username, password: result.temporaryPassword });
       await refresh();
     } catch (error) {
       setSubmitting(false);
       const code = error instanceof ApiError ? error.code : "";
       if (code === "INVALID_USERNAME" || code === "USERNAME_TAKEN") {
         setUsernameError(errorMessage(error));
-      } else if (code === "PASSWORD_TOO_SHORT" || code === "PASSWORD_TOO_LONG") {
-        setPasswordError(errorMessage(error));
       } else {
-        setAddError(errorMessage(error));
+        setAddError(failureMessage(error));
       }
     }
   }
+
+  function openConfirmation(kind: Confirmation["kind"], target: string) {
+    setActionError("");
+    setConfirm({ kind, username: target, open: true });
+  }
+
+  function hideConfirmation() {
+    setConfirm((current) => current && { ...current, open: false });
+  }
+
+  function closeConfirmation() {
+    if (busyRef.current) return;
+    hideConfirmation();
+    setActionError("");
+  }
+
+  // Runs the confirmed reset or removal once; on failure the dialog stays open with the error.
+  async function submitConfirmation() {
+    if (!confirm?.open || busyRef.current) return;
+    const target = confirm.username;
+    busyRef.current = true;
+    setBusy(true);
+    setActionError("");
+    try {
+      if (confirm.kind === "reset") {
+        const result = await resetUserPassword(target);
+        setShown({ heading: "Password reset", username: result.user.username, password: result.temporaryPassword });
+        void refresh();
+      } else {
+        await removeUser(target);
+        setNotice({ kind: "success", title: `${target} was removed.` });
+        await refresh();
+      }
+      hideConfirmation();
+    } catch (error) {
+      setActionError(failureMessage(error));
+      if (isUserNotFound(error)) void refresh();
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function endSessions(target: string) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setEndingSessionsOf(target);
+    setNotice(null);
+    try {
+      await endUserSessions(target);
+      setNotice({ kind: "success", title: `All sessions of ${target} have ended.` });
+    } catch (error) {
+      setNotice({ kind: "error", title: "Could not end sessions", subtitle: failureMessage(error) });
+      if (isUserNotFound(error)) void refresh();
+    } finally {
+      busyRef.current = false;
+      setEndingSessionsOf(null);
+    }
+  }
+
+  const rowBusy = endingSessionsOf !== null;
+  const resetting = confirm?.kind === "reset";
 
   return (
     <section aria-labelledby="users-heading">
       <div className="page-heading">
         <h1 id="users-heading">Users</h1>
       </div>
-      {added && (
-        <InlineNotification
-          kind="success"
-          title="User added"
-          subtitle={`${added} can now log in.`}
-          lowContrast
-          className="detail-notification"
-          onCloseButtonClick={() => setAdded("")}
-        />
-      )}
+      <AccountNotice notice={notice} onClose={() => setNotice(null)} />
       {listError && (
         <div className="page-feedback">
           <InlineNotification kind="error" title="Could not load users" subtitle={listError} lowContrast className="detail-notification" />
@@ -138,6 +195,8 @@ export default function AdminPage() {
               <TableRow>
                 <TableHeader>Username</TableHeader>
                 <TableHeader>Last login</TableHeader>
+                <TableHeader>Temporary password</TableHeader>
+                <TableHeader aria-hidden="true" />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -145,6 +204,20 @@ export default function AdminPage() {
                 <TableRow key={user.username}>
                   <TableCell data-label="Username">{user.username}</TableCell>
                   <TableCell data-label="Last login">{user.lastLoginAt ? dateTime.format(new Date(user.lastLoginAt)) : "Never"}</TableCell>
+                  <TableCell data-label="Temporary password">{user.mustChangePassword ? "Yes" : "No"}</TableCell>
+                  <TableCell>
+                    <div className="row-actions account-actions">
+                      <Button kind="tertiary" size="sm" disabled={rowBusy} onClick={() => openConfirmation("reset", user.username)}>
+                        Reset password
+                      </Button>
+                      <Button kind="tertiary" size="sm" disabled={rowBusy} onClick={() => void endSessions(user.username)}>
+                        {endingSessionsOf === user.username ? "Ending sessions…" : "End sessions"}
+                      </Button>
+                      <Button kind="danger--ghost" size="sm" disabled={rowBusy} onClick={() => openConfirmation("remove", user.username)}>
+                        Remove
+                      </Button>
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -177,19 +250,40 @@ export default function AdminPage() {
           invalid={Boolean(usernameError)}
           invalidText={usernameError}
         />
-        <PasswordInput
-          id="add-user-password"
-          ref={passwordRef}
-          labelText="Password"
-          helperText="At least 12 characters"
-          autoComplete="new-password"
-          value={password}
-          onChange={(event) => { setPassword(event.target.value); setPasswordError(""); }}
-          disabled={submitting}
-          invalid={Boolean(passwordError)}
-          invalidText={passwordError}
-        />
       </Modal>
+
+      <Modal
+        open={Boolean(confirm?.open)}
+        danger={!resetting}
+        modalHeading={resetting ? "Reset password" : "Remove user"}
+        primaryButtonText={resetting ? (busy ? "Resetting…" : "Reset password") : (busy ? "Removing…" : "Remove")}
+        secondaryButtonText="Cancel"
+        primaryButtonDisabled={busy}
+        onRequestSubmit={() => void submitConfirmation()}
+        onRequestClose={closeConfirmation}
+        selectorPrimaryFocus=".cds--btn--secondary"
+        size="sm"
+      >
+        {actionError && (
+          <InlineNotification
+            kind="error"
+            title={resetting ? "Could not reset password" : "Could not remove user"}
+            subtitle={actionError}
+            lowContrast
+            hideCloseButton
+            className="modal-notification"
+          />
+        )}
+        {confirm && (
+          <p className="delete-copy">
+            {resetting
+              ? `Reset the password of ${confirm.username}? Their current password stops working, all their sessions end, and they must choose a new password at their next login.`
+              : `Remove ${confirm.username}? They can no longer log in, and their items with their price history and AI reviews, their Claude token and their LeBoncoin session are deleted. This cannot be undone.`}
+          </p>
+        )}
+      </Modal>
+
+      <TemporaryPasswordModal shown={shown} onDone={() => setShown(null)} />
     </section>
   );
 }

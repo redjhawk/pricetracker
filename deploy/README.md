@@ -114,6 +114,8 @@ The command prints `Username: admin` and a new random password; keep it safe. Th
 
 Then open the application, choose "Log in", and log in as `admin` to add users. Creating the first user turns on login for everyone and gives that user the existing items and settings.
 
+In the application the administrator adds a user by username only: the server generates a temporary password, shown once, that the user replaces at the first login. The administrator also resets a user's password (a new temporary password), ends all sessions of a user, and removes a user with all their items and settings (the last user cannot be removed). Users and the administrator change their own password from the header menu. The device command above stays the way to recover the `admin` account.
+
 ## CI runners
 
 `release.yml` and the agent factory (`factory*.yml`) run on GitHub-hosted runners (`ubuntu-latest`); the self-hosted

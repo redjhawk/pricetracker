@@ -1,0 +1,50 @@
+[
+  {
+    "file": "src/changePassword.ts",
+    "line": 50,
+    "category": "simplify",
+    "body": "Duplicated code: `submittingRef.current = false; setSubmitting(false);` is repeated in the try and catch branches. Move it into a `finally` block (after the catch decides the error), or into one helper.",
+    "axis": "standards",
+    "id": "R1-01"
+  },
+  {
+    "file": "src/changePassword.ts",
+    "line": 58,
+    "category": "nit",
+    "body": "`cause instanceof Error ? cause.message : \"\"` is redundant: this branch is only reached when `cause instanceof ApiError`, which is already an Error. Use `cause.message` directly after narrowing.",
+    "axis": "standards",
+    "id": "R1-02"
+  },
+  {
+    "file": "src/changePassword.ts",
+    "line": 63,
+    "category": "readability",
+    "body": "The hook returns `submittingRef` to its callers, which leaks an internal guard. If the dialog needs it to block closing during a submit, expose a narrower value (`submitting` state) instead.",
+    "axis": "standards",
+    "id": "R1-03"
+  },
+  {
+    "file": "src/components/ChangePasswordFields.tsx",
+    "line": 14,
+    "category": "readability",
+    "body": "The helper text hard-codes `At least 12 characters`, which duplicates the server rule in validatePasswordLength. Name the constant or build it from one shared source so the two cannot drift.",
+    "axis": "standards",
+    "id": "R1-04"
+  },
+  {
+    "file": "internal/service/account.go",
+    "line": 46,
+    "category": "simplify",
+    "body": "Data clump / long parameter list: `ChangePassword(ctx, client, token, current, next, confirmation string)` has five adjacent string parameters that are easy to swap. Pass a small request struct (as validateNewPassword's three strings also suggest) so the call sites stay unambiguous.",
+    "axis": "standards",
+    "id": "R1-05"
+  },
+  {
+    "file": "internal/service/account.go",
+    "line": 174,
+    "category": "readability",
+    "body": "The LAST_USER message is built from `removed.Username` returned together with an error from `store.RemoveUser`. Returning a value alongside a sentinel error is easy to misread. Use `user.Username`, which `targetUser` already returned.",
+    "axis": "standards",
+    "id": "R1-06"
+  }
+]

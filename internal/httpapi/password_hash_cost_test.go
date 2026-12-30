@@ -92,9 +92,9 @@ func costAdminServer(t *testing.T) (*Server, *store.Store, string, string) {
 
 func createUserThroughAPI(t *testing.T, server *Server, adminToken, username, password string) {
 	t.Helper()
-	recorder := request(t, server, http.MethodPost, "/api/v1/admin/users", `{"username":"`+username+`","password":"`+password+`"}`, adminToken)
-	if recorder.Code != http.StatusCreated {
-		t.Fatalf("create %s: %d %s", username, recorder.Code, recorder.Body.String())
+	// Issue #277: the API no longer takes a chosen password; users with one are seeded through the service.
+	if _, err := server.service.CreateUser(context.Background(), username, password); err != nil {
+		t.Fatalf("create %s: %v", username, err)
 	}
 }
 
@@ -220,7 +220,7 @@ func TestPasswordHashCost_TC005_LoginUpgradesALowerCostHash(t *testing.T) {
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("login: %d %s", recorder.Code, recorder.Body.String())
 	}
-	if body := strings.TrimSpace(recorder.Body.String()); body != `{"user":{"username":"bob","role":"user"}}` {
+	if body := strings.TrimSpace(recorder.Body.String()); body != `{"user":{"username":"bob","role":"user","mustChangePassword":false}}` {
 		t.Fatalf("login body %s", body)
 	}
 	t.Run("stored hash upgraded", func(t *testing.T) {

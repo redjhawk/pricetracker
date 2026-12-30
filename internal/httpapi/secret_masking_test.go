@@ -374,10 +374,10 @@ func protectedUsers(t *testing.T, server *Server, database *store.Store) (aliceI
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin := login(t, server, "admin", adminPassword)
+	login(t, server, "admin", adminPassword)
 	for _, name := range []string{"alice", "bob"} {
-		if recorder := request(t, server, http.MethodPost, "/api/v1/admin/users", `{"username":"`+name+`","password":"long enough pw"}`, admin); recorder.Code != http.StatusCreated {
-			t.Fatalf("create %s: %s", name, recorder.Body.String())
+		if _, err := server.service.CreateUser(ctx, name, "long enough pw"); err != nil {
+			t.Fatalf("create %s: %v", name, err)
 		}
 	}
 	aliceUser, err := database.UserByUsername(ctx, "alice")

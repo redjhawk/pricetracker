@@ -107,4 +107,4 @@ Excluded: OAuth or any external identity provider; self-registration; email; mul
 
 ## Delivery plan
 
-The feature is delivered in phases; see [the delivery plan](delivery-plan.md). Its phase 1 decisions D-19–D-24 override some decisions above.
+The feature is delivered in phases; see [the delivery plan](delivery-plan.md). Its phase 1 decisions D-19–D-24 override some decisions above. Phase 2 (issue #277) is specified in [account management](../account-management/functional.md): the server generates temporary passwords at creation and reset, the user list shows username, last login and temporary password, and renaming stays postponed.

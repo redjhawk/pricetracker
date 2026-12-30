@@ -33,5 +33,5 @@ Not in phase 1: any password change in the application, any reset of a regular u
 
 ## Later phases (to be confirmed)
 
-- Phase 2: users choose and change their own password; user removal and renaming.
+- Phase 2: users choose and change their own password; user removal and renaming. Confirmed by the owner in issue #277 without renaming, and specified in [account management](../account-management/functional.md) (FR-ACCOUNT-*, D-27–D-40), which supersedes D-20, D-21 and, for its Temporary password column, D-24. Renaming stays postponed.
 - Phase 3: item sharing between users.
